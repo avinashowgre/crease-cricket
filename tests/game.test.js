@@ -171,3 +171,39 @@ test.describe('Full matches (headless, no soft locks)', () => {
     assert.ok(mine.fours + mine.sixes <= 1);
   });
 });
+
+test.describe('Reported issues (regressions)', () => {
+  test('BUG-1 running: batters run end to end, cross mid-pitch and never stand at the same end', () => {
+    const sim = new GameSim({ format: 'practice', difficulty: 'easy', seed: 21 });
+    sim.step(STEP_DT);
+    const r = sim.run;
+    const at = (runs, progress, active) => { Object.assign(r, { runs, progress, active, dir: 1 }); sim._animateCast(STEP_DT); return [sim.striker.z, sim.nonStriker.z]; };
+    const [s0, n0] = at(0, 0, true);
+    assert.ok(s0 > -2 && n0 < -18, 'start: striker at the batter end, non-striker at the bowler end');
+    const [sm, nm] = at(0, 0.5, true);
+    assert.ok(Math.abs(sm - nm) < 1, 'they cross mid-pitch');
+    for (let p = 0.05; p < 1; p += 0.1) { const [a, b] = at(0, p, true); assert.ok(Math.abs(a - b) > 1 || Math.abs(p - 0.5) < 0.06, `separated at progress ${p.toFixed(2)}`); }
+    const [s1, n1] = at(1, 0, false);
+    assert.ok(s1 < -18 && n1 > -2, 'after one run they have swapped ends');
+    const [s2, n2] = at(1, 0.5, true);
+    assert.ok(Math.abs(s2 - n2) < 1, 'cross again on the second run');
+    const [s3, n3] = at(2, 0, false);
+    assert.ok(s3 > -2 && n3 < -18, 'after two runs back at their original ends');
+    assert.ok(Math.abs(sim.striker.x - sim.nonStriker.x) > 1, 'run on opposite sides of the pitch');
+  });
+  test('BUG-2 shuffle: holding a direction moves the batter across the crease with steps (no foot sliding)', async () => {
+    const { BatterController } = await import('../src/js/anim/batter.js');
+    const { buildRig } = await import('../src/js/anim/rig.js');
+    const bc = new BatterController({ rig: buildRig() });
+    bc.setMove(1);
+    const plant = {}; let slide = 0, x0 = bc.poseAt(0).pelvis.p[0];
+    for (let t = 0; t < 1.2; t += 1 / 240) {
+      const p = bc.update(t);
+      for (const s of ['L', 'R']) { const f = p.feet[s]; if ((f.lift || 0) < 1e-4) { if (plant[s]) slide = Math.max(slide, Math.abs(plant[s] - f.x)); else plant[s] = f.x; } else plant[s] = null; }
+    }
+    const x1 = bc.poseAt(1.2).pelvis.p[0];
+    assert.ok(x1 - x0 > 0.3, `moved ${(x1 - x0).toFixed(2)} m towards the off side`);
+    assert.ok(slide < 0.002, `planted foot slid ${slide.toFixed(4)} m`);
+    bc.setMove(0);
+  });
+});

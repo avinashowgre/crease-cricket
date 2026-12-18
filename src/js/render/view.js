@@ -38,7 +38,11 @@ export class GameView {
     this.ballShadow = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
     this.ballShadow.rotation.x = -Math.PI / 2; this.scene.add(this.ballShadow);
     // Pitch marker for the last bounce
-    this.pitchMark = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.09, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }));
+    // Where the ball pitched: a clear yellow scuff that stays until the next delivery.
+    this.pitchMark = new THREE.Group();
+    const spot = new THREE.Mesh(new THREE.CircleGeometry(0.11, 24), new THREE.MeshBasicMaterial({ color: 0xffcf3f, transparent: true, opacity: 0.55, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.2, 32), new THREE.MeshBasicMaterial({ color: 0xffcf3f, transparent: true, opacity: 0.9, depthWrite: false }));
+    this.pitchMark.add(spot, ring);
     this.pitchMark.rotation.x = -Math.PI / 2; this.pitchMark.position.y = 0.01; this.pitchMark.visible = false; this.scene.add(this.pitchMark);
     this.bailsFlying = null;
     this.replay = { frames: [], playing: false, idx: 0 };
@@ -98,8 +102,13 @@ export class GameView {
       this.ballMesh.rotation.x += (Math.hypot(ball.vx, ball.vz) * dt) / 0.036 * 0.2;
       this.ballShadow.position.set(ball.x, 0.012, ball.z);
       this.ballShadow.material.opacity = Math.max(0.08, 0.38 - ball.y * 0.05);
-      if (ball.firstBounce) { this.pitchMark.visible = s.phase === 'live' && !s.ballState.hit; this.pitchMark.position.x = ball.firstBounce.x; this.pitchMark.position.z = ball.firstBounce.z; }
-    } else this.pitchMark.visible = false;
+      if (ball.firstBounce && s.ballState && !s.ballState.markSet) { s.ballState.markSet = true; this.pitchMark.position.set(ball.firstBounce.x, 0.012, ball.firstBounce.z); this.pitchMark.visible = true; }
+      // Keep the ball at least ~7 px on screen so it can be followed on phones / telephoto views.
+      const d = this.camera.position.distanceTo(this.ballMesh.position);
+      const px = (0.072 / (2 * d * Math.tan(this.camera.fov * Math.PI / 360))) * this.renderer.domElement.clientHeight;
+      this.ballMesh.scale.setScalar(Math.max(1, Math.min(3, 7 / Math.max(px, 0.1))));
+    }
+    if (s.phase === 'runup') this.pitchMark.visible = false;
     // Bowled: stumps lean and bails fly
     this._animateWicket(dt);
     this.stadium.update(s.t);

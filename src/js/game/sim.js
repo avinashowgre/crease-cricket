@@ -160,6 +160,14 @@ export class GameSim {
   }
   canRun() { return this.phase === 'live' && this.ballState && (this.ballState.hit || this.ballState.passed) && !this.ballState.dead && !this.ballState.boundary; }
 
+  /** ◀ ▶ shuffle the striker across the crease (aim is in batter terms: +1 off, -1 leg). */
+  _shuffleInput() {
+    const st = this.striker;
+    if (!st || !st.ctrl) return;
+    const can = !st.ctrl.busy && !(this.ballState && (this.ballState.hit || this.ballState.passed));
+    st.ctrl.setMove(can && this.input.aim ? this.input.aim : 0);
+  }
+
   /** What the batter can see of the delivery (with the difficulty's read error). */
   _read() {
     const b = this.ball;
@@ -190,6 +198,7 @@ export class GameSim {
   }
 
   _stepBetween() {
+    this._shuffleInput();
     // Wait for the field to reset (max 3.5 s), then the bowler starts the run-up.
     const ready = this.fielders.every((f) => Math.hypot(f.x - f.home.x, f.z - f.home.z) < 2.5);
     if ((this.phaseT > 1.2 && ready) || this.phaseT > 3.5) this._startRunup();
@@ -219,6 +228,7 @@ export class GameSim {
   }
 
   _stepRunup() {
+    this._shuffleInput();
     const tRel = this.phaseT - this.runTime;    // time relative to release
     if (tRel > -0.42 && this.striker.ctrl.state === 'stance') this.striker.ctrl.trigger(this.t);
     if (tRel >= 0) this._release();
@@ -243,6 +253,7 @@ export class GameSim {
   // ------------------------------------------------------------- live ball
   _stepLive(dt) {
     const bs = this.ballState;
+    this._shuffleInput();
     const sub = 1 / 1000;
     let tt = this.t - dt;
     const st = this.striker;
@@ -636,11 +647,13 @@ export class GameSim {
     const st = this.striker, ns = this.nonStriker;
     const r = this.run;
     const runPos = (who) => {
-      // striker runs from batter end to bowler end (dir 1), non-striker the opposite way
-      const p = who === 'striker' ? r.progress : 1 - r.progress;
+      // Distance run so far in "lengths": the striker started at the batter's end, the non-striker
+      // at the bowler's end; every completed run swaps their ends, so they cross mid-pitch.
       const zA = -POP + 0.3, zB = BOWL_POP_Z - 0.3;
-      const flip = r.dir < 0 ? 1 - p : p;
-      return lerp(zA, zB, (r.runs % 2 === 0) === (who === 'striker') ? flip : 1 - flip);
+      const u = r.runs + (r.active ? clamp(r.progress, 0, 1) : 0);
+      const leg = Math.floor(u), f = u - leg;
+      const fromBatterEnd = who === 'striker' ? leg % 2 === 0 : leg % 2 === 1;
+      return fromBatterEnd ? lerp(zA, zB, f) : lerp(zB, zA, f);
     };
     if (r.active || r.runs > 0) {
       for (const [who, a] of [['striker', st], ['nonStriker', ns]]) {

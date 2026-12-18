@@ -37,7 +37,7 @@ ES modules need an HTTP server, so opening `index.html` directly from disk will 
 | Defensive block | `L` | Middle click | **BLOCK** | B |
 | Sweep (reverse when aiming off side) | `H` | — | **SWEEP** | Y |
 | Leave | `N` | — | **LEAVE** | — |
-| Aim towards screen left / right | `←` `→` / `A` `D` (hold) | Pointer position | ◀ ▶ (hold) | Left stick |
+| Shuffle across the crease before the ball; aim the shot | `←` `→` / `A` `D` (hold) | Pointer position | ◀ ▶ (hold) | Left stick |
 | Front foot / back foot | `↑` / `↓` (hold) | — | ▲ ▼ (hold) | Left stick |
 | Power swing | `Shift` (hold) | — | **PWR** (hold) | RT |
 | Run / call another run | `R` / `E` | — | **RUN** | RB |
@@ -115,7 +115,7 @@ node tools/shot-report.js        # per-shot QA: contact accuracy, bat speed, han
 node tools/autoplay.js 3 quick medium   # headless matches with outcome statistics
 ```
 
-**Latest run: 84 of 84 passed.** See [TEST_RESULTS.md](TEST_RESULTS.md) for every test and the defect report (18 defects found and fixed).
+**Latest run: 86 of 86 passed.** See [TEST_RESULTS.md](TEST_RESULTS.md) for every test and the defect report (18 defects found and fixed).
 
 ## Deployment
 

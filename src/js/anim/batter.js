@@ -30,7 +30,54 @@ export class BatterController {
     this.tRecover = null;
     this.power = 0;
     this.lastPose = STANCE;
+    // Shuffle across the crease (RH frame, metres): each foot side-steps to keep up, never slides.
+    this.moveDir = 0; this.target = 0;
+    this.feetOff = { L: 0, R: 0 }; this.step = null; this.lastT = now;
   }
+
+  /** Hold to shuffle towards the off side (+1) or leg side (-1); 0 = stand still. RH frame. */
+  setMove(dir) { this.moveDir = dir; }
+
+  /** Advance the shuffle: target follows input; feet step one at a time (back foot leads). */
+  _shuffle(t) {
+    const dt = Math.max(0, Math.min(0.05, t - (this.lastT ?? t))); this.lastT = t;
+    if (this.state === 'stance' || this.state === 'ready') this.target = Math.max(-0.45, Math.min(0.55, this.target + this.moveDir * 1.4 * dt));
+    if (this.step) {
+      const u = (t - this.step.t0) / 0.16;
+      if (u >= 1) { this.feetOff[this.step.foot] = this.step.to; this.step = null; }
+    }
+    if (!this.step) {
+      const order = this.target > this.feetOff.R ? ['R', 'L'] : ['L', 'R'];
+      for (const f of order) {
+        if (Math.abs(this.target - this.feetOff[f]) > 0.04) {
+          const to = this.feetOff[f] + Math.max(-0.22, Math.min(0.22, this.target - this.feetOff[f]));
+          this.step = { foot: f, from: this.feetOff[f], to, t0: t };
+          break;
+        }
+      }
+    }
+  }
+  _offsetAt(t) {
+    const o = { L: this.feetOff.L, R: this.feetOff.R, lift: { L: 0, R: 0 } };
+    if (this.step) {
+      const u = Math.min(1, Math.max(0, (t - this.step.t0) / 0.16)), e = u * u * (3 - 2 * u);
+      o[this.step.foot] = this.step.from + (this.step.to - this.step.from) * e;
+      o.lift[this.step.foot] = Math.sin(Math.PI * u) * 0.05;
+    }
+    return o;
+  }
+  /** Shift a whole RH-frame pose across the crease. */
+  _applyOffset(p, t) {
+    const o = this._offsetAt(t);
+    if (!o.L && !o.R && !o.lift.L && !o.lift.R) return p;
+    const q = JSON.parse(JSON.stringify(p));
+    const mid = (o.L + o.R) / 2;
+    q.pelvis.p[0] += mid;
+    for (const s of ['L', 'R']) { q.feet[s].x += o[s]; q.feet[s].lift = Math.max(q.feet[s].lift || 0, o.lift[s]); }
+    if (q.bat) q.bat.g = [q.bat.g[0] + mid, q.bat.g[1], q.bat.g[2]];
+    return q;
+  }
+  get offset() { return (this.feetOff.L + this.feetOff.R) / 2; }
 
   /** Bowler is about to release: trigger movement and backlift. */
   trigger(now) {
@@ -47,13 +94,13 @@ export class BatterController {
     if (this.state === 'shot' || this.state === 'recover') return null;
     const m = this.lefty ? -1 : 1;
     const intentR = { ...intent, dir: intent.dir == null ? null : intent.dir * m };
-    const readR = { ...read, x: read.x * m };
+    const readR = { ...read, x: read.x * m - this.offset };
     const id = selectShot(intentR, readR);
     const shot = SHOTS[id];
     let aim = null;
     if (shot.contact && read.aimAt) {
       const p = read.aimAt(shot.contact[2]);
-      if (p) aim = { x: p.x * m, y: p.y };
+      if (p) aim = { x: p.x * m - this.offset, y: p.y };
     }
     const ad = adaptShot(shot, aim, intent.power ? 1 : 0);
     this.from = this._raw(now);
@@ -67,16 +114,17 @@ export class BatterController {
   /** Update the committed shot's aim (the batter adjusting to late movement). aimR is in the RH frame. */
   reaim(aimR, power) {
     if (this.state !== 'shot' || !this.shot || !this.shot.contact) return;
-    const ad = adaptShot(this.shot, aimR, power ? 1 : 0);
+    const ad = adaptShot(this.shot, { x: aimR.x - this.offset, y: aimR.y }, power ? 1 : 0);
     this.keys = ad.keys; this.contactPoint = ad.contact; this.reachable = ad.reachable;
   }
 
   /** Advance state machine (call once per simulation step). */
   update(now) {
+    this._shuffle(now);
     if (this.state === 'shot') {
       const end = this.keys[this.keys.length - 1].t;
       if (now - this.tContact > end + HOLD) {
-        const fromPose = this._attach(this._shotPose(now)); // exactly what was last displayed
+        const fromPose = this._attach(this._shotPose(now)); // un-shifted; the shuffle offset is re-applied on top
         this.recover = recoveryKeys(fromPose, STANCE);
         if (this.rig) for (const k of this.recover.slice(1, -1)) fitPose(this.rig, k.pose, { maxIt: 25 });
         this.tRecover = now; this.state = 'recover';
@@ -127,7 +175,7 @@ export class BatterController {
 
   /** Final pose (mirrored for left-handers). Pure: may be called for any time in the current state. */
   poseAt(t) {
-    const raw = this._attach(this._raw(t));
+    const raw = this._attach(this._applyOffset(this._raw(t), t));
     return this.lefty ? Object.assign(mirrorPose(raw), { lefty: true }) : raw;
   }
 

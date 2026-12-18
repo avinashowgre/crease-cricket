@@ -4,9 +4,9 @@
 
 | Suite | Tests | Passed | Failed | Time |
 |---|---|---|---|---|
-| Unit / integration (`npm run test:unit`) | 70 | 70 | 0 | 12 s |
+| Unit / integration (`npm run test:unit`) | 72 | 72 | 0 | 13 s |
 | End-to-end browser (`npm run test:e2e`) | 14 | 14 | 0 | 232 s |
-| **Total** | **84** | **84** | **0** | |
+| **Total** | **86** | **86** | **0** | |
 
 ## Unit and integration (`tests/physics.test.js`, `tests/anim.test.js`, `tests/game.test.js`)
 
@@ -32,6 +32,9 @@
 | GAME-2 | Early, perfect and late presses give measurably different contacts and outcomes |
 | GAME-3 | The AI's delivery is fixed before any player input (no cheating) |
 | GAME-4 | Blocking every ball scores nothing off the bat and still completes the match |
+
+| BUG-1 | Running: batters start at opposite ends, cross mid-pitch, swap ends after each run, never overlap, run on opposite sides |
+| BUG-2 | Shuffle: holding a direction moves the batter across the crease by side-steps, with no foot sliding |
 
 ## End to end (`tests/e2e.test.js`, Playwright, real Chrome)
 
@@ -72,6 +75,9 @@ Screenshots from these runs are written to `tests/screenshots/`. Per-shot front,
 | 15 | Low | Mirrored advertising boards and shirt numbers | Screenshots | Texture direction |
 | 16 | Low | 667 draw calls | Render stats | Equipment merged per material: 476 (high), 241 (low) |
 | 17 | Low | The music slider controlled nothing; the footstep sound was never played | Control audit | Procedural ambient pad; run-up footsteps |
+| 19 | High | Both batters ended up at the same end when running (user report) | Player screenshots → BUG-1 | Positions derived from runs completed, so they cross and swap ends |
+| 20 | Medium | The batter couldn't be moved across the crease (user report) | Player feedback → BUG-2 | ◀ ▶ shuffle with planted side-steps; the shot aims from the new position |
+| 21 | Medium | The pitch point was hard to see (user report) | Player feedback | Yellow pitch mark that stays until the next ball; minimum on-screen ball size |
 | 18 | Low | Results shown by a timer that could be starved under load | E2E-6 | Shown immediately with a CSS fade-in |
 
 ## Not covered by automation
