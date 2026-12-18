@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b2a1a">
+  <title>Crease — Cricket Batting</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <canvas id="game" aria-label="Cricket batting game field"></canvas>
+
+    <!-- In-game HUD -->
+    <section id="hud" class="hidden" aria-live="polite">
+      <div class="board">
+        <div class="score"><span id="runs">0</span><span class="slash">/</span><span id="wkts">0</span></div>
+        <div class="meta">
+          <div>Overs <b id="overs">0.0</b><span class="dim"> / <span id="maxOvers">2</span></span></div>
+          <div>Run rate <b id="rr">0.00</b></div>
+        </div>
+      </div>
+      <div id="recent" class="recent" aria-label="Recent balls"></div>
+      <div id="ballinfo" class="ballinfo"></div>
+    </section>
+
+    <div id="topbtns" class="hidden">
+      <button id="btnPause" class="icon" aria-label="Pause" title="Pause (P)">❚❚</button>
+      <button id="btnMute" class="icon" aria-label="Toggle sound" title="Sound (M)">🔊</button>
+    </div>
+
+    <div id="banner" class="banner" role="status"></div>
+    <div id="timing" class="timing"></div>
+
+    <!-- Touch / mouse controls -->
+    <section id="controls" class="hidden">
+      <div class="pad pad-left">
+        <button class="ctl move" data-move="-1" aria-label="Step to leg side">◀</button>
+        <button class="ctl move" data-move="1" aria-label="Step to off side">▶</button>
+      </div>
+      <div class="pad pad-right">
+        <button id="btnLoft" class="ctl loft" aria-label="Lofted shot">LOFT</button>
+        <button id="btnHit" class="ctl hit" aria-label="Ground shot">HIT</button>
+      </div>
+    </section>
+
+    <!-- Main menu -->
+    <section id="menu" class="panel-wrap">
+      <div class="panel">
+        <h1>CREASE<span>cricket batting</span></h1>
+        <div class="field-group">
+          <label>Difficulty</label>
+          <div class="seg" data-setting="difficulty">
+            <button data-value="easy">Easy</button>
+            <button data-value="medium">Medium</button>
+            <button data-value="hard">Hard</button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label>Overs</label>
+          <div class="seg" data-setting="overs">
+            <button data-value="1">1</button>
+            <button data-value="2">2</button>
+            <button data-value="5">5</button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label>Wickets</label>
+          <div class="seg" data-setting="wickets">
+            <button data-value="3">3</button>
+            <button data-value="5">5</button>
+            <button data-value="10">10</button>
+          </div>
+        </div>
+        <p class="best">Best: <b id="bestMenu">—</b></p>
+        <button id="btnStart" class="primary">Play</button>
+        <details class="howto">
+          <summary>How to play</summary>
+          <ul>
+            <li><b>HIT</b> (Space / J / tap the field) plays a ground shot — safe, up to a four.</li>
+            <li><b>LOFT</b> (L / ↑) goes in the air — sixes, but fielders can catch it.</li>
+            <li>Swing just before the ball reaches you. Early sends it to the leg side (left), late to the off side (right).</li>
+            <li><b>◀ ▶</b> (← → / A D) shuffle across to reach wide balls — but don't get trapped LBW.</li>
+            <li>Miss a straight one and you're bowled. P pauses, M mutes.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <!-- Pause -->
+    <section id="pause" class="panel-wrap hidden">
+      <div class="panel small">
+        <h2>Paused</h2>
+        <button id="btnResume" class="primary">Resume</button>
+        <button id="btnRestartP">Restart innings</button>
+        <button id="btnMenuP">Main menu</button>
+      </div>
+    </section>
+
+    <!-- Game over -->
+    <section id="over" class="panel-wrap hidden">
+      <div class="panel">
+        <h2 id="overTitle">Innings over</h2>
+        <div class="final"><span id="fRuns">0</span>/<span id="fWkts">0</span> <small>(<span id="fOvers">0.0</span> ov)</small></div>
+        <div class="stats">
+          <div><b id="fFours">0</b><span>Fours</span></div>
+          <div><b id="fSixes">0</b><span>Sixes</span></div>
+          <div><b id="fSR">0</b><span>Strike rate</span></div>
+          <div><b id="fDots">0</b><span>Dots</span></div>
+        </div>
+        <p class="best" id="fBest"></p>
+        <button id="btnAgain" class="primary">Play again</button>
+        <button id="btnMenuO">Main menu</button>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="engine.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
