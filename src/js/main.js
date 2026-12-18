@@ -362,15 +362,17 @@ function drawRadar() {
   const c = $('#radar'), x = c.getContext('2d'), W = c.width, R = W / 2 - 6;
   x.clearRect(0, 0, W, W);
   x.fillStyle = 'rgba(7,18,13,.72)'; x.beginPath(); x.arc(W / 2, W / 2, R + 5, 0, 7); x.fill();
-  x.fillStyle = '#2f7d3b'; x.beginPath(); x.arc(W / 2, W / 2, R, 0, 7); x.fill();
-  x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.stroke();
+  x.fillStyle = '#2f8a3f'; x.beginPath(); x.arc(W / 2, W / 2, R, 0, 7); x.fill();
+  x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = 1.5; x.stroke();
+  x.setLineDash([3, 3]); x.strokeStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(W / 2, W / 2, R * 27.4 / (PITCH.BOUNDARY_R + 2), 0, 7); x.stroke(); x.setLineDash([]);
   const k = R / (PITCH.BOUNDARY_R + 2);
   // Map: bowler's end at the top; the batter's off side on the right for right-handers.
   const P = (wx, wz) => [W / 2 + wx * k * (app.view ? app.view.offSideOnScreen() * sim.m : 1), W / 2 + (wz - PITCH.CENTRE_Z) * k];
   x.fillStyle = '#d8c38d'; const [px, py] = P(-1.5, -PITCH.LENGTH); x.fillRect(px, py, 3 * k, PITCH.LENGTH * k);
   x.fillStyle = '#fff';
   for (const f of sim.fielders) { const [a, b] = P(f.x, f.z); x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); }
-  x.fillStyle = '#ffcf3f'; { const [a, b] = P(sim.keeper.x, sim.keeper.z); x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); }
+  x.fillStyle = '#fff'; { const [a, b] = P(sim.keeper.x, sim.keeper.z); x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); }
+  x.fillStyle = '#e2483d'; { const [a, b] = P(0, 0); x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); }
   if (sim.ball && sim.phase !== 'between') { x.fillStyle = '#ff4d4d'; const [a, b] = P(sim.ball.x, sim.ball.z); x.beginPath(); x.arc(a, b, 3.5, 0, 7); x.fill(); }
 }
 

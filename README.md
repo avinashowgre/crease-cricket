@@ -12,9 +12,9 @@ You bat against an adaptive AI bowler and an AI fielding side. Every outcome com
 |---|---|
 | ![](docs/screenshots/play-phone-landscape.png) | ![](docs/screenshots/night-side.png) |
 
-| Cover drive at contact (front / side / rear) | Pull shot at contact |
+| Behind the batter | Cover drive at contact (front / side / rear) |
 |---|---|
-| ![](docs/screenshots/coverDrive_0.00.png) | ![](docs/screenshots/pull_0.00.png) |
+| ![](docs/screenshots/behind-batter.png) | ![](docs/screenshots/coverDrive_0.00.png) |
 
 ## Quick start
 
@@ -54,6 +54,7 @@ Pressing a shot starts the swing. The bat reaches the contact point 0.26 s later
 - **Rules:** runs, boundaries, singles, twos and threes, strike rotation, ends changed each over, wides (off side, leg side, over head height), no-balls (front foot, above-waist full toss) with free hits, byes and leg byes. Dismissals are bowled, caught, LBW (pitching, impact and projected path), run out and stumped. Innings, targets, results by runs or wickets, and ties are all covered, and no bowler can bowl consecutive overs.
 - **AI bowling:** pace (inswing, outswing, seam), off- and leg-spin, yorkers, full, good, short and bouncers, and slower balls. It adapts to where the batter scores or struggles, the match phase, the required rate and the pitch. Difficulty changes accuracy, variation and pace, never information: the AI cannot see player input (test GAME-3). Bowlers tire over a spell, losing pace and overstepping more.
 - **AI fielding:** fielders predict the ball's path, choose interception points (catches preferred, with dive reach), run with acceleration, catch with a success probability based on the chance's difficulty, misfield and drop occasionally, and throw to the end with the best run-out chance. The keeper takes the ball, concedes byes on fumbles and stumps out-of-ground batters. Field settings change with bowler type, the batter's handedness and the death overs.
+- **Look:** the classic Crease palette (light-blue sky, deep green striped grass, beige pitch, dark stands with a confetti crowd, blue-shirted batter, fielders in whites with maroon caps) in 3D, with flatter lighting for clean colours.
 - **Presentation:**
   - **Stadium:** grass shaded in-shader, a textured pitch with creases and wear, boundary rope, advertising boards (invented brands), sight screens, stands with an animated instanced crowd (2,200–9,000 spectators), and floodlight towers.
   - **Lighting:** day, evening and night with shadows and ACES tone mapping.

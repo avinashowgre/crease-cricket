@@ -22,7 +22,7 @@ export class GameView {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: q.aa, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.preserve });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatio));
     this.renderer.shadowMap.enabled = q.shadows; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = opts.time === 'night' ? 1.15 : 1.0;
+    this.renderer.toneMapping = THREE.NeutralToneMapping; // flatter, truer colours (classic look) this.renderer.toneMappingExposure = opts.time === 'night' ? 1.15 : 1.0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     setAnisotropy(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
     this.scene = new THREE.Scene();
@@ -56,13 +56,13 @@ export class GameView {
       this.meshes.set(actor, p);
       return p;
     };
-    const teamBat = { shirt: 0xf5f3ec, accent: 0x14213d, accentCss: '#14213d' };
-    const teamField = { shirt: 0xf1efe6, accent: 0x7a1e1e, accentCss: '#7a1e1e' };
+    const teamBat = { shirt: 0x1d4ea8, trousers: 0xf4f4ef, accent: 0xffcf3f, accentCss: '#ffcf3f', helmetColor: 0x132a5a }; // classic blue kit
+    const teamField = { shirt: 0xecebe4, accent: 0x7a1e1e, accentCss: '#7a1e1e' }; // classic whites, maroon caps
     s.batters.forEach((b, i) => { add(b, { role: 'batter', helmet: true, skin: r(i + 1), hair: HAIR[i % 5], number: [18, 45][i], ...teamBat }); b.bat = createBat(); this.scene.add(b.bat); });
-    add(s.bowlers.pace, { role: 'bowler', cap: null, skin: r(3), hair: HAIR[1], number: 11, ...teamField });
-    add(s.bowlers.spin, { role: 'bowler', cap: 'cap', skin: r(5), hair: HAIR[2], number: 99, ...teamField });
+    add(s.bowlers.pace, { role: 'bowler', cap: 'cap', skin: r(3), hair: HAIR[1], number: 11, ...teamField, shirt: 0xe9e5d8 });
+    add(s.bowlers.spin, { role: 'bowler', cap: 'cap', skin: r(5), hair: HAIR[2], number: 99, ...teamField, shirt: 0xe9e5d8 });
     add(s.keeper, { role: 'keeper', helmet: true, skin: r(6), number: 7, ...teamField, accent: 0x7a1e1e });
-    s.fielders.forEach((f, i) => add(f, { role: 'fielder', cap: i % 3 === 0 ? 'hat' : 'cap', skin: r(i + 2), hair: HAIR[i % 5], number: 20 + i, build: (i * 37 % 10) / 10, ...teamField }));
+    s.fielders.forEach((f, i) => add(f, { role: 'fielder', cap: 'cap', skin: r(i + 2), hair: HAIR[i % 5], number: 20 + i, build: (i * 37 % 10) / 10, ...teamField }));
     s.umpires.forEach((u, i) => add(u, { role: 'umpire', cap: 'hat', skin: r(i + 4), shirt: 0x223a5e, trousers: 0x2b2b2b, longSleeves: true, number: null, accent: 0x223a5e }));
   }
 

@@ -98,17 +98,17 @@ export function grassTextures(quality = 'high') {
   const k = 'grass' + quality; if (cache.has(k)) return cache.get(k);
   const n = quality === 'low' ? 256 : 512, r = rng(11);
   const c = canvas(n, n), x = c.getContext('2d');
-  x.fillStyle = '#4f8a3a'; x.fillRect(0, 0, n, n);
+  x.fillStyle = '#2f8a3f'; x.fillRect(0, 0, n, n); // classic Crease grass
   const h = new Float32Array(n * n);
   for (let i = 0; i < n * n * 0.9; i++) {
     const px = (r() * n) | 0, py = (r() * n) | 0, l = 2 + r() * 6;
-    const g = 100 + r() * 70, rr = 50 + r() * 40, b = 30 + r() * 25;
-    x.fillStyle = `rgba(${rr | 0},${g | 0},${b | 0},${0.25 + r() * 0.35})`;
+    const g = 128 + r() * 30, rr = 40 + r() * 20, b = 55 + r() * 15;
+    x.fillStyle = `rgba(${rr | 0},${g | 0},${b | 0},${0.12 + r() * 0.15})`;
     x.fillRect(px, py, 1, l);
     for (let j = 0; j < l; j++) h[((py + j) % n) * n + px] += 0.12;
   }
   // a few clover/darker patches
-  for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(30,60,25,${0.05 + r() * 0.08})`; x.beginPath(); x.arc(r() * n, r() * n, 6 + r() * 20, 0, Math.PI * 2); x.fill(); }
+  for (let i = 0; i < 0; i++) { x.fillStyle = `rgba(30,60,25,${0.05 + r() * 0.08})`; x.beginPath(); x.arc(r() * n, r() * n, 6 + r() * 20, 0, Math.PI * 2); x.fill(); }
   const out = { map: tex(c, { repeat: 1 }), normal: tex(normalFromHeight(h, n, n, 3), { srgb: false }) };
   cache.set(k, out); return out;
 }
@@ -118,13 +118,15 @@ export function pitchTexture(kind = 'balanced') {
   const k = 'pitch' + kind; if (cache.has(k)) return cache.get(k);
   const W = 512, H = 2048, r = rng(21);
   const c = canvas(W, H), x = c.getContext('2d');
-  const base = { balanced: '#c8b27c', green: '#a3a466', dry: '#d6bd86', hard: '#cdb58a', dusty: '#d9bf8f' }[kind] || '#c8b27c';
+  const base = { balanced: '#d8c38d', green: '#c4c08a', dry: '#ddc893', hard: '#d6c18e', dusty: '#e0ca98' }[kind] || '#d8c38d';
   x.fillStyle = base; x.fillRect(0, 0, W, H);
-  for (let i = 0; i < 40000; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '90,70,40' : '255,245,220'},${0.03 + r() * 0.05})`; x.fillRect(r() * W, r() * H, 1 + r() * 2, 1 + r() * 2); }
+  // outer strip shading like the classic pitch
+  x.fillStyle = '#c9b27a'; x.fillRect(0, 0, W * 0.06, H); x.fillRect(W * 0.94, 0, W * 0.06, H);
+  for (let i = 0; i < 12000; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '90,70,40' : '255,245,220'},${0.015 + r() * 0.025})`; x.fillRect(r() * W, r() * H, 1 + r() * 2, 1 + r() * 2); }
   if (kind === 'green') for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(70,110,40,${0.1 + r() * 0.2})`; x.fillRect(r() * W, r() * H, 1, 2 + r() * 3); }
   // Cracks (more on dry/dusty pitches)
-  const cracks = kind === 'dry' || kind === 'dusty' ? 160 : 60;
-  x.strokeStyle = 'rgba(70,50,30,0.45)'; x.lineWidth = 1;
+  const cracks = kind === 'dry' || kind === 'dusty' ? 70 : 20;
+  x.strokeStyle = 'rgba(70,50,30,0.25)'; x.lineWidth = 1;
   for (let i = 0; i < cracks; i++) {
     let px = r() * W, py = r() * H; x.beginPath(); x.moveTo(px, py);
     for (let j = 0; j < 6; j++) { px += (r() - 0.5) * 30; py += (r() - 0.5) * 30; x.lineTo(px, py); }
@@ -172,11 +174,11 @@ export function skyTexture(time = 'day') {
   const k = 'sky' + time; if (cache.has(k)) return cache.get(k);
   const c = canvas(1024, 512), x = c.getContext('2d'), r = rng(5);
   const g = x.createLinearGradient(0, 0, 0, 512);
-  const cols = { day: ['#3f86d0', '#9cc9ef', '#dcebf5'], evening: ['#24345f', '#c7735a', '#f3c58b'], night: ['#020611', '#0b1730', '#1b2a44'] }[time];
+  /* day = classic Crease palette */ const cols = { day: ['#5aa7e6', '#8fc5ee', '#bfe1f5'], evening: ['#24345f', '#c7735a', '#f3c58b'], night: ['#020611', '#0b1730', '#1b2a44'] }[time];
   g.addColorStop(0, cols[0]); g.addColorStop(0.55, cols[1]); g.addColorStop(1, cols[2]);
   x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
-  if (time !== 'night') {
-    for (let i = 0; i < 60; i++) {
+  if (time === 'evening') {
+    for (let i = 0; i < 25; i++) {
       const cx = r() * 1024, cy = 120 + r() * 200, w = 40 + r() * 140;
       for (let j = 0; j < 8; j++) { x.fillStyle = `rgba(255,255,255,${0.04 + r() * 0.05})`; x.beginPath(); x.ellipse(cx + (r() - 0.5) * w, cy + (r() - 0.5) * 18, w * 0.4, 10 + r() * 12, 0, 0, Math.PI * 2); x.fill(); }
     }
@@ -194,8 +196,7 @@ export function spectatorTexture() {
   x.fillStyle = '#ffffff';
   x.beginPath(); x.ellipse(32, 72, 26, 40, 0, Math.PI, 0); x.fill();       // shoulders/torso
   x.fillRect(6, 72, 52, 40);
-  x.fillStyle = '#c99a78'; x.beginPath(); x.arc(32, 22, 14, 0, Math.PI * 2); x.fill(); // head
-  x.fillStyle = 'rgba(40,25,15,0.9)'; x.beginPath(); x.arc(32, 17, 14, Math.PI, 0); x.fill(); // hair
+  x.fillStyle = '#ffffff'; x.beginPath(); x.arc(32, 22, 14, 0, Math.PI * 2); x.fill(); // head (tinted with the clothing)
   const t = tex(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   cache.set('spect', t); return t;
 }

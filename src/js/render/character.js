@@ -290,11 +290,11 @@ export function createPlayer(look = {}, quality = 'high', existingRig = null) {
     }
   }
   if (look.helmet) {
-    const helm = bakeGroup(makeHelmet(s, look.accent || 0x14213d));
+    const helm = bakeGroup(makeHelmet(s, look.helmetColor || look.accent || 0x14213d));
     helm.position.copy(hc).add(new V3(0, 0.01 * s, 0));
     atBone(B.head, helm); attach.helmet = helm;
   } else if (look.cap) {
-    const cap = bakeGroup(makeCap(s, look.accent || 0x14213d, look.cap === 'hat'));
+    const cap = bakeGroup(makeCap(s, look.capColor || look.accent || 0x14213d, look.cap === 'hat'));
     cap.position.copy(hc).add(new V3(0, 0.03 * s, 0));
     atBone(B.head, cap); attach.cap = cap;
   }
