@@ -4,7 +4,7 @@ A 3D cricket batting game for desktop and mobile browsers. It is built with **Th
 
 You bat against an adaptive AI bowler and an AI fielding side. Every outcome comes from a physics simulation of the actual bat–ball contact: where the ball hits the bat, the bat's speed, the face angle and the timing.
 
-▶ **Play:** https://avinashowgre.github.io/crease-cricket/ (once GitHub Pages is enabled, see [Deployment](#deployment)). The previous 2D version is tagged `v1.0.0-2d`.
+▶ **Play:** https://avinashowgre.github.io/crease-cricket/ (once GitHub Pages is enabled, see [Deployment](#deployment)). The previous 2D version is preserved in the history at commit `c4d477c`.
 
 ![Broadcast view](docs/screenshots/play-desktop-1920.png)
 
