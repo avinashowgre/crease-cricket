@@ -3,127 +3,153 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0b2a1a">
+  <meta name="theme-color" content="#0b1a12">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Crease">
+  <title>Crease — 3D Cricket</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon.svg">
-  <title>Crease — Cricket Batting</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main id="app">
-    <canvas id="game" aria-label="Cricket batting game field"></canvas>
+<main id="app">
+  <canvas id="gl" aria-label="Cricket game view"></canvas>
 
-    <!-- In-game HUD -->
-    <section id="hud" class="hidden" aria-live="polite">
-      <div class="board">
-        <div class="score"><span id="runs">0</span><span class="slash">/</span><span id="wkts">0</span></div>
-        <div class="meta">
-          <div>Overs <b id="overs">0.0</b><span class="dim"> / <span id="maxOvers">2</span></span></div>
-          <div>Run rate <b id="rr">0.00</b></div>
-        </div>
-      </div>
-      <div id="recent" class="recent" aria-label="Recent balls"></div>
-      <div id="ballinfo" class="ballinfo"></div>
-    </section>
-
-    <div id="topbtns" class="hidden">
-      <button id="btnPause" class="icon" aria-label="Pause" title="Pause (P)">❚❚</button>
-      <button id="btnMute" class="icon" aria-label="Toggle sound" title="Sound (M)">🔊</button>
+  <!-- HUD -->
+  <section id="hud" class="hidden" aria-live="polite">
+    <div class="sb">
+      <div class="sb-top"><span id="sbTeam">YOU</span><b id="sbScore">0/0</b><span id="sbOvers">0.0</span></div>
+      <div class="sb-line" id="sbRates">CRR 0.00</div>
+      <div class="sb-line" id="sbTarget"></div>
+      <div class="sb-bat"><span id="sbStriker">—</span><span id="sbNon">—</span></div>
+      <div class="sb-line dim" id="sbBowler">—</div>
+      <div id="sbOver" class="chips" aria-label="This over"></div>
     </div>
+    <div id="delivery" class="pill"></div>
+  </section>
+  <canvas id="radar" class="hidden" width="160" height="160" aria-label="Field placement"></canvas>
+  <div id="topbar" class="hidden">
+    <button id="bPause" class="ib" aria-label="Pause">❚❚</button>
+    <button id="bCam" class="ib" aria-label="Change camera" title="Camera (C)">🎥</button>
+    <button id="bReplay" class="ib" aria-label="Replay last ball" title="Replay (V)">⟲</button>
+  </div>
+  <div id="banner" class="banner" role="status"></div>
+  <div id="timing" class="timing"></div>
 
-    <div id="banner" class="banner" role="status"></div>
-    <div id="timing" class="timing"></div>
-
-    <!-- Touch / mouse controls -->
-    <section id="controls" class="hidden">
-      <div class="pad pad-left">
-        <button class="ctl move" data-move="-1" aria-label="Step to leg side">◀</button>
-        <button class="ctl move" data-move="1" aria-label="Step to off side">▶</button>
+  <!-- Touch controls -->
+  <section id="touch" class="hidden">
+    <div class="tleft">
+      <div class="dpad">
+        <button class="tb small" data-act="frontFoot" aria-label="Front foot">▲</button>
+        <div class="row"><button class="tb small" data-act="aimScreenLeft" aria-label="Aim left">◀</button><button class="tb small" data-act="power" aria-label="Power">PWR</button><button class="tb small" data-act="aimScreenRight" aria-label="Aim right">▶</button></div>
+        <button class="tb small" data-act="backFoot" aria-label="Back foot">▼</button>
       </div>
-      <div class="pad pad-right">
-        <button id="btnLoft" class="ctl loft" aria-label="Lofted shot">LOFT</button>
-        <button id="btnHit" class="ctl hit" aria-label="Ground shot">HIT</button>
+    </div>
+    <div class="tright">
+      <div class="runrow"><button class="tb run" data-act="run">RUN</button><button class="tb run back" data-act="back">BACK</button></div>
+      <div class="shots">
+        <button class="tb" data-act="leave">LEAVE</button>
+        <button class="tb" data-act="sweep">SWEEP</button>
+        <button class="tb" data-act="defend">BLOCK</button>
+        <button class="tb" data-act="loft">LOFT</button>
+        <button class="tb big" data-act="attack">HIT</button>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- Main menu -->
-    <section id="menu" class="panel-wrap">
-      <div class="panel">
-        <h1>CREASE<span>cricket batting</span></h1>
-        <div class="field-group">
-          <label>Difficulty</label>
-          <div class="seg" data-setting="difficulty">
-            <button data-value="easy">Easy</button>
-            <button data-value="medium">Medium</button>
-            <button data-value="hard">Hard</button>
-          </div>
-        </div>
-        <div class="field-group">
-          <label>Overs</label>
-          <div class="seg" data-setting="overs">
-            <button data-value="1">1</button>
-            <button data-value="2">2</button>
-            <button data-value="5">5</button>
-          </div>
-        </div>
-        <div class="field-group">
-          <label>Wickets</label>
-          <div class="seg" data-setting="wickets">
-            <button data-value="3">3</button>
-            <button data-value="5">5</button>
-            <button data-value="10">10</button>
-          </div>
-        </div>
-        <p class="best">Best: <b id="bestMenu">—</b></p>
-        <button id="btnStart" class="primary">Play</button>
-        <details class="howto">
-          <summary>How to play</summary>
-          <ul>
-            <li><b>HIT</b> (Space / J / tap the field) plays a ground shot — safe, up to a four.</li>
-            <li><b>LOFT</b> (L / ↑) goes in the air — sixes, but fielders can catch it.</li>
-            <li>Swing just before the ball reaches you. Early sends it to the leg side (left), late to the off side (right).</li>
-            <li><b>◀ ▶</b> (← → / A D) shuffle across to reach wide balls — but don't get trapped LBW.</li>
-            <li>Miss a straight one and you're bowled. P pauses, M mutes.</li>
-          </ul>
-        </details>
+  <!-- Loading -->
+  <section id="loading" class="screen"><div class="card"><h1 class="logo">CREASE<span>3D cricket</span></h1><p id="loadMsg">Loading…</p><div class="bar"><i id="loadBar"></i></div></div></section>
+
+  <!-- Main menu -->
+  <section id="menu" class="screen hidden">
+    <div class="card">
+      <h1 class="logo">CREASE<span>3D cricket</span></h1>
+      <button class="primary" data-go="setup" data-mode="quick">Quick match</button>
+      <div class="two"><button data-go="setup" data-mode="t20">T20</button><button data-go="setup" data-mode="odi">ODI</button></div>
+      <div class="two"><button data-go="setup" data-mode="custom">Custom match</button><button data-go="setup" data-mode="practice">Practice nets</button></div>
+      <button id="bContinue" class="hidden">Continue saved match</button>
+      <div class="two"><button data-go="tutorial">How to play</button><button data-go="settings">Settings</button></div>
+      <button data-go="stats">Statistics</button>
+    </div>
+  </section>
+
+  <!-- Match setup -->
+  <section id="setup" class="screen hidden">
+    <div class="card wide">
+      <h2 id="setupTitle">Quick match</h2>
+      <div class="grid">
+        <label>Your team<select id="sTeam"></select></label>
+        <label>Opponent<select id="sOpp"></select></label>
+        <label>Difficulty<select id="sDiff"><option value="easy">Beginner</option><option value="medium" selected>Intermediate</option><option value="hard">Advanced</option><option value="expert">Expert</option></select></label>
+        <label class="custom-only">Overs<input id="sOvers" type="number" min="1" max="50" value="5"></label>
+        <label class="custom-only">Wickets<input id="sWkts" type="number" min="1" max="10" value="10"></label>
+        <label>Pitch<select id="sPitch"><option value="balanced">Balanced</option><option value="green">Green (seam)</option><option value="dry">Dry (spin)</option><option value="hard">Hard (bounce)</option><option value="dusty">Dusty (big spin)</option></select></label>
+        <label>Conditions<select id="sTime"><option value="day">Day</option><option value="evening">Evening</option><option value="night">Floodlit night</option></select></label>
+        <label>Wind<select id="sWind"><option value="0">Calm</option><option value="0.8">Breeze →</option><option value="-0.8">Breeze ←</option></select></label>
+        <label>You bat<select id="sHand"><option value="R">Right-handed</option><option value="L">Left-handed</option></select></label>
+        <label class="match-only">Innings<select id="sToss"><option value="0">Bat first</option><option value="1">Chase a target</option><option value="toss">Toss</option></select></label>
+        <label class="practice-only">Bowler<select id="sBowler"><option value="mixed">Mixed</option><option value="pace">Pace</option><option value="spin">Spin</option></select></label>
+        <label class="practice-only">Focus<select id="sFocus"><option value="any">Any length</option><option value="yorker">Yorkers</option><option value="full">Full</option><option value="good">Good length</option><option value="short">Short</option><option value="bouncer">Bouncers</option></select></label>
+        <label class="chk"><input id="sAuto" type="checkbox"> Auto running</label>
       </div>
-    </section>
+      <div class="two"><button data-go="menu">Back</button><button id="bStart" class="primary">Start</button></div>
+    </div>
+  </section>
 
-    <!-- Pause -->
-    <section id="pause" class="panel-wrap hidden">
-      <div class="panel small">
-        <h2>Paused</h2>
-        <button id="btnResume" class="primary">Resume</button>
-        <button id="btnRestartP">Restart innings</button>
-        <button id="btnMenuP">Main menu</button>
+  <!-- Innings break -->
+  <section id="break" class="screen hidden"><div class="card"><h2 id="brTitle">Innings break</h2><p id="brText"></p><button id="bBreak" class="primary">Start chase</button></div></section>
+
+  <!-- Pause -->
+  <section id="pause" class="screen hidden">
+    <div class="card"><h2>Paused</h2>
+      <button id="bResume" class="primary">Resume</button>
+      <button id="bRestart">Restart match</button>
+      <button data-go="settings" data-back="pause">Settings</button>
+      <button data-go="tutorial" data-back="pause">Controls</button>
+      <button id="bQuit">Save &amp; quit to menu</button>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <section id="results" class="screen hidden">
+    <div class="card wide"><h2 id="resTitle">Match result</h2><p id="resText" class="big"></p><div id="resCards" class="cards"></div>
+      <div class="two"><button id="bAgain" class="primary">Play again</button><button data-go="menu">Main menu</button></div></div>
+  </section>
+
+  <!-- Settings -->
+  <section id="settings" class="screen hidden">
+    <div class="card wide"><h2>Settings</h2>
+      <div class="grid">
+        <label>Graphics<select id="oQuality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+        <label>Default camera<select id="oCamera"><option value="broadcast">Broadcast</option><option value="batter">Behind batter</option><option value="bowler">Behind bowler</option><option value="side">Side-on</option></select></label>
+        <label>UI scale<input id="oScale" type="range" min="80" max="140" value="100"></label>
+        <label>Touch controls<select id="oTouch"><option value="auto">Auto</option><option value="on">Always</option><option value="off">Off</option></select></label>
+        <label>Master volume<input id="oVolMaster" type="range" min="0" max="100" value="80"></label>
+        <label>Effects<input id="oVolEffects" type="range" min="0" max="100" value="90"></label>
+        <label>Crowd<input id="oVolCrowd" type="range" min="0" max="100" value="70"></label>
+        <label>Music<input id="oVolMusic" type="range" min="0" max="100" value="40"></label>
+        <label class="chk"><input id="oReduced" type="checkbox"> Reduce camera motion</label>
+        <label class="chk"><input id="oReplays" type="checkbox" checked> Auto replays for big moments</label>
       </div>
-    </section>
+      <h3>Keyboard</h3><div id="keys" class="keys"></div><button id="bKeysReset">Reset keys</button>
+      <button id="bSettingsBack" class="primary">Done</button>
+    </div>
+  </section>
 
-    <!-- Game over -->
-    <section id="over" class="panel-wrap hidden">
-      <div class="panel">
-        <h2 id="overTitle">Innings over</h2>
-        <div class="final"><span id="fRuns">0</span>/<span id="fWkts">0</span> <small>(<span id="fOvers">0.0</span> ov)</small></div>
-        <div class="stats">
-          <div><b id="fFours">0</b><span>Fours</span></div>
-          <div><b id="fSixes">0</b><span>Sixes</span></div>
-          <div><b id="fSR">0</b><span>Strike rate</span></div>
-          <div><b id="fDots">0</b><span>Dots</span></div>
-        </div>
-        <p class="best" id="fBest"></p>
-        <button id="btnAgain" class="primary">Play again</button>
-        <button id="btnMenuO">Main menu</button>
-      </div>
-    </section>
+  <!-- Tutorial -->
+  <section id="tutorial" class="screen hidden">
+    <div class="card wide"><h2>How to play</h2><div id="tutBody" class="tut"></div>
+      <div class="two"><button id="bTutPrev">Previous</button><button id="bTutNext" class="primary">Next</button></div>
+      <button id="bTutClose">Close</button></div>
+  </section>
 
-  </main>
+  <!-- Stats -->
+  <section id="stats" class="screen hidden"><div class="card"><h2>Statistics</h2><div id="statsBody"></div><button data-go="menu" class="primary">Back</button><button id="bStatsReset">Reset statistics</button></div></section>
 
-  <script src="engine.js"></script>
-  <script src="game.js"></script>
+  <!-- Fatal error -->
+  <section id="fatal" class="screen hidden"><div class="card"><h2>Can't start the game</h2><p id="fatalMsg"></p></div></section>
+</main>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

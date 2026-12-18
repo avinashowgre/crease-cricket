@@ -1,273 +1,265 @@
-// End-to-end browser tests (Playwright + Chromium/Chrome).
-// Run: node --test tests/e2e.test.js     (needs the `playwright` package and a Chromium-based browser)
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const path = require('node:path');
-const fs = require('node:fs');
+// End-to-end browser tests (Playwright + Chromium). Run: npm run test:e2e
+// Uses the game's deterministic stepping hook (window.__crease.advance) so results don't depend on GPU speed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { startServer } from '../tools/serve.js';
 
-let chromium;
-try { ({ chromium } = require('playwright')); } catch (e) { /* handled below */ }
+const PORT = 8131, URL = `http://localhost:${PORT}/index.html`;
+const SHOTS = path.resolve('tests/screenshots'); fs.mkdirSync(SHOTS, { recursive: true });
+const exe = process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => fs.existsSync(p));
+let srv, browser;
+const openContexts = new Set();
 
-const URL = 'file://' + path.resolve(__dirname, '../src/index.html');
-const SHOTS = path.resolve(__dirname, 'screenshots');
-const executablePath = process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => fs.existsSync(p));
+test.before(async () => {
+  srv = await startServer(path.resolve('src'), PORT);
+  browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+});
+test.after(async () => { await browser?.close(); srv?.close(); });
+// Always close pages, even when a test fails (a leftover WebGL page would starve later tests of CPU).
+test.afterEach(async () => { for (const c of openContexts) await c.close().catch(() => {}); openContexts.clear(); });
 
-const skip = !chromium ? 'playwright not installed' : false;
+async function open(viewport = { width: 1280, height: 720 }, opts = {}) {
+  const ctx = await browser.newContext({ viewport, hasTouch: !!opts.touch, isMobile: !!opts.touch, deviceScaleFactor: opts.dpr || 1 });
+  openContexts.add(ctx);
+  const page = await ctx.newPage();
+  const errors = [], failed = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('response', (r) => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
+  await page.addInitScript((pre) => { window.__testMode = true; if (pre) for (const [k, v] of Object.entries(pre)) localStorage.setItem(k, v); }, opts.storage || null);
+  await page.goto(URL);
+  await page.waitForSelector('#menu:not(.hidden)', { timeout: 30000 });
+  return { ctx, page, errors, failed };
+}
+const startMode = async (page, mode, setup = {}) => {
+  await page.click(`[data-mode="${mode}"]`);
+  for (const [sel, v] of Object.entries(setup)) await page.selectOption(sel, v);
+  await page.click('#bStart');
+  await page.waitForFunction(() => window.__crease.sim && window.__crease.view && document.querySelector('#loading').classList.contains('hidden'), null, { timeout: 120000 });
+};
+/** Poll a page predicate from Node (each check is its own task, so it can't be starved). */
+async function until(page, fn, timeout = 60000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) { if (await page.evaluate(fn)) return; await new Promise((r) => setTimeout(r, 250)); }
+  throw new Error('condition not met within ' + timeout + ' ms: ' + fn);
+}
+const state = (page) => page.evaluate(() => ({ phase: window.__crease.sim && window.__crease.sim.phase, paused: window.__crease.paused, m: window.__crease.sim && JSON.parse(JSON.stringify(window.__crease.sim.match)) }));
+/** Step to the moment `lead` seconds before the ball reaches the drive contact plane. */
+const toPressPoint = (page, lead = 0.26) => page.evaluate(async (L) => {
+  const { predictAtZ } = await import('./js/physics/ball.js');
+  const a = window.__crease;
+  a.advance(12, (s) => !(s.phase === 'live' && s.ball && (() => { const p = predictAtZ(s.ball, -1.88); return p && p.t - s.ball.t <= L; })()));
+  return a.sim.phase;
+}, lead);
 
-test.describe('Browser (e2e)', { skip }, () => {
-  let browser;
-  test.before(async () => {
-    browser = await chromium.launch(executablePath ? { executablePath } : {});
-    fs.mkdirSync(SHOTS, { recursive: true });
-  });
-  test.after(async () => { if (browser) await browser.close(); });
+test('E2E-1 boots to the menu with no console errors or failed requests', async () => {
+  const { ctx, page, errors, failed } = await open();
+  await page.screenshot({ path: `${SHOTS}/menu.png` });
+  assert.deepEqual(errors, []); assert.deepEqual(failed, []);
+  await ctx.close();
+});
 
-  async function open(viewport, opts) {
-    const context = await browser.newContext({ viewport, deviceScaleFactor: (opts && opts.dpr) || 1, hasTouch: !!(opts && opts.touch), isMobile: !!(opts && opts.touch) });
-    const page = await context.newPage();
-    const errors = [];
-    page.on('pageerror', (e) => errors.push(String(e)));
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.goto(URL);
-    await page.waitForFunction(() => !!window.cricketGame);
-    return { page, context, errors };
+test('E2E-2 every menu button works (tutorial, settings, stats, setup, back)', async () => {
+  const { ctx, page, errors } = await open();
+  await page.click('#menu [data-go="tutorial"]'); assert.ok(await page.isVisible('#tutorial'));
+  for (let i = 0; i < 4; i++) await page.click('#bTutNext');
+  assert.equal(await page.textContent('#bTutNext'), 'Done');
+  await page.click('#bTutPrev'); await page.click('#bTutClose'); assert.ok(await page.isVisible('#menu'));
+  await page.click('#menu [data-go="settings"]'); assert.ok(await page.isVisible('#settings')); await page.click('#bSettingsBack');
+  await page.click('#menu [data-go="stats"]'); assert.ok(await page.isVisible('#stats')); await page.click('#bStatsReset'); await page.click('#stats [data-go="menu"]');
+  for (const mode of ['quick', 't20', 'odi', 'custom', 'practice']) {
+    await page.click(`[data-mode="${mode}"]`); assert.ok(await page.isVisible('#setup'), mode);
+    assert.equal(await page.isVisible('#sOvers'), mode === 'custom'); assert.equal(await page.isVisible('#sBowler'), mode === 'practice');
+    await page.click('#setup [data-go="menu"]');
   }
-  const state = (page) => page.evaluate(() => window.cricketGame.state());
-  const waitPhase = (page, phase, timeout) => page.waitForFunction((p) => window.cricketGame.state().phase === p, phase, { timeout: timeout || 8000 });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
 
-  test('TC-E1 loads with no errors and shows the menu', async () => {
-    const { page, context, errors } = await open({ width: 1280, height: 720 });
-    assert.equal((await state(page)).screen, 'menu');
-    assert.ok(await page.isVisible('#menu'));
-    assert.ok(await page.isHidden('#controls'));
-    await page.screenshot({ path: path.join(SHOTS, 'menu-1280x720.png') });
-    assert.deepEqual(errors, []);
-    await context.close();
-  });
+test('E2E-3 settings persist across reloads; key remapping changes the controls', async () => {
+  const { ctx, page } = await open();
+  await page.click('#menu [data-go="settings"]');
+  await page.selectOption('#oQuality', 'low'); await page.selectOption('#oCamera', 'batter');
+  await page.$eval('#oScale', (e) => { e.value = 120; e.dispatchEvent(new Event('input')); });
+  await page.$eval('#oVolCrowd', (e) => { e.value = 10; e.dispatchEvent(new Event('input')); });
+  await page.click('#keys [data-key="attack"]'); await page.keyboard.press('KeyX');
+  assert.match(await page.textContent('#keys [data-key="attack"]'), /X/);
+  await page.reload(); await page.waitForSelector('#menu:not(.hidden)');
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('crease3d.settings')));
+  assert.equal(s.quality, 'low'); assert.equal(s.camera, 'batter'); assert.equal(s.scale, 120); assert.equal(s.volCrowd, 10); assert.deepEqual(s.keys.attack, ['KeyX']);
+  // The remapped key plays a shot.
+  await startMode(page, 'practice', { '#sDiff': 'easy', '#sFocus': 'full' });
+  await toPressPoint(page);
+  await page.keyboard.press('KeyX');
+  assert.ok(await page.evaluate(() => !!window.__crease.sim.shot), 'shot played with remapped key');
+  await ctx.close();
+});
 
-  const viewports = [
-    { name: 'phone-portrait', width: 360, height: 640, touch: true, dpr: 2 },
-    { name: 'phone-landscape', width: 740, height: 360, touch: true, dpr: 2 },
-    { name: 'tablet', width: 768, height: 1024, touch: true, dpr: 2 },
-    { name: 'desktop', width: 1920, height: 1080, dpr: 1 },
-  ];
-  for (const vp of viewports) {
-    test(`TC-E2 responsive layout: ${vp.name} ${vp.width}×${vp.height}`, async () => {
-      const { page, context, errors } = await open({ width: vp.width, height: vp.height }, vp);
-      await page.evaluate(() => window.cricketGame.start({ difficulty: 'easy', overs: 1, wickets: 3 }));
-      await page.waitForTimeout(400);
-      const s = await state(page);
-      assert.equal(s.W, vp.width); assert.equal(s.H, vp.height);
-      assert.equal(s.canvasW, Math.round(vp.width * Math.min(vp.dpr, 2)), 'canvas backing store uses devicePixelRatio');
-      const layout = await page.evaluate(() => {
-        const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
-        return {
-          hit: r('#btnHit'), loft: r('#btnLoft'), left: r('.move[data-move="-1"]'), right: r('.move[data-move="1"]'), hud: r('#hud'),
-          top: r('#topbtns'), radarR: Math.max(38, Math.min(innerWidth, innerHeight) * 0.11),
-          scrollW: document.documentElement.scrollWidth, scrollH: document.documentElement.scrollHeight,
-        };
+test('E2E-4 every mode starts with the right match length', async () => {
+  const { ctx, page, errors } = await open();
+  const expect = { quick: '0.0/2', t20: '0.0/20', odi: '0.0/50', custom: '0.0/5', practice: '0.0 ov' };
+  for (const [mode, overs] of Object.entries(expect)) {
+    await startMode(page, mode, mode === 'quick' || mode === 'practice' ? {} : { '#sToss': '0' });
+    await page.evaluate(() => window.__crease.advance(0.1));
+    assert.equal(await page.textContent('#sbOvers'), overs, mode);
+    await page.evaluate(() => { window.__crease.manualOff(); });
+    await page.keyboard.press('Escape'); assert.ok(await page.isVisible('#pause'));
+    await page.click('#bQuit'); assert.ok(await page.isVisible('#menu'));
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('E2E-5 keyboard batting: a well-timed J connects; timing feedback shown; outcome comes from physics', async () => {
+  const { ctx, page, errors } = await open();
+  await startMode(page, 'practice', { '#sDiff': 'easy', '#sFocus': 'full', '#sBowler': 'pace' });
+  await toPressPoint(page);
+  const t0 = Date.now();
+  await page.keyboard.press('KeyJ');
+  const latency = await page.evaluate(() => window.__crease.lastInputLatency);
+  await page.evaluate(() => window.__crease.advance(0.4));
+  await page.screenshot({ path: `${SHOTS}/contact-broadcast.png` });
+  const r = await page.evaluate(() => ({ contact: window.__crease.sim.ballState.contact, shot: window.__crease.sim.shot, timing: document.querySelector('#timing').textContent }));
+  assert.ok(r.shot, 'shot registered'); assert.ok(r.contact, 'bat met ball'); assert.match(r.timing, /Perfect|Good|Early|Late/);
+  assert.ok(latency < 16, 'input handled within one frame: ' + latency);
+  void t0;
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('E2E-6 a full quick match can be completed; results screen; play again and menu work', async () => {
+  const { ctx, page, errors } = await open();
+  await startMode(page, 'quick', { '#sDiff': 'easy', '#sToss': '0' });
+  const res = await page.evaluate(async () => {
+    const { predictAtZ } = await import('./js/physics/ball.js');
+    const a = window.__crease; a.sim.cfg.autoRun = true; let pressed = null;
+    for (let k = 0; k < 400 && a.sim.phase !== 'over'; k++) {
+      a.advance(1, (s) => {
+        if (a.breakOpen) { a.breakOpen = false; document.querySelector('#bBreak').click(); }
+        if (s.phase === 'live' && s.ball && !s.ballState.hit && pressed !== s.ballState.released) { const p = predictAtZ(s.ball, -1.88); if (p && p.t - s.ball.t <= 0.26) { pressed = s.ballState.released; a.press('attack'); } }
+        return s.phase !== 'over';
       });
-      for (const k of ['hit', 'loft', 'left', 'right']) {
-        const b = layout[k];
-        assert.ok(b.l >= 0 && b.t >= 0 && b.r <= vp.width && b.b <= vp.height, `${k} inside viewport`);
-        assert.ok(b.w >= 44 && b.h >= 44, `${k} is a ≥44px touch target`);
-      }
-      assert.ok(layout.hud.b < layout.loft.t, 'HUD does not overlap the controls');
-      assert.ok(layout.left.r < layout.loft.l, 'movement pad and shot buttons do not overlap');
-      const overlap = (p, q) => p.l < q.r && q.l < p.r && p.t < q.b && q.t < p.b;
-      const radar = { l: vp.width - 14 - 2 * layout.radarR - 6, r: vp.width - 8, t: 8, b: 14 + 2 * layout.radarR + 6 };
-      assert.ok(!overlap(layout.top, layout.hud), 'pause/mute buttons do not cover the scoreboard');
-      assert.ok(!overlap(layout.top, radar), 'pause/mute buttons do not cover the radar');
-      assert.ok(!overlap(layout.hud, radar), 'scoreboard does not cover the radar');
-      assert.ok(layout.top.b < layout.loft.t && layout.top.r <= vp.width, 'pause/mute above the shot buttons, on screen');
-      assert.ok(layout.scrollW <= vp.width && layout.scrollH <= vp.height, 'no page scrolling');
-      await page.screenshot({ path: path.join(SHOTS, `play-${vp.name}.png`) });
-      assert.deepEqual(errors, []);
-      await context.close();
-    });
-  }
-
-  test('TC-E3 resizing mid-innings re-lays out the camera without restarting', async () => {
-    const { page, context } = await open({ width: 1200, height: 700 });
-    await page.evaluate(() => window.cricketGame.start({ difficulty: 'easy', overs: 1, wickets: 3 }));
-    const before = await state(page);
-    await page.setViewportSize({ width: 420, height: 800 });
-    await page.waitForTimeout(250);
-    const after = await state(page);
-    assert.equal(after.W, 420); assert.equal(after.H, 800);
-    assert.notEqual(after.view.f, before.view.f);
-    assert.equal(after.screen, 'playing');
-    await context.close();
-  });
-
-  test('TC-E4 perfect autoplay scores runs; HUD matches engine state; innings completes', async () => {
-    const { page, context, errors } = await open({ width: 1280, height: 720 });
-    await page.evaluate(() => {
-      const g = window.cricketGame; g.seed(11); g.debug.autoplay = 'ground'; g.debug.timeScale = 4;
-      g.start({ difficulty: 'medium', overs: 1, wickets: 10 });
-    });
-    await page.waitForFunction(() => window.cricketGame.state().screen === 'over', null, { timeout: 30000 });
-    const s = await state(page);
-    assert.equal(s.match.balls, 6, 'one over of legal balls');
-    assert.ok(s.match.runs > 0, 'perfect timing should score');
-    const hud = await page.evaluate(() => ({
-      runs: document.querySelector('#fRuns').textContent, wkts: document.querySelector('#fWkts').textContent,
-      overs: document.querySelector('#fOvers').textContent, liveRuns: document.querySelector('#runs').textContent,
-    }));
-    assert.equal(Number(hud.runs), s.match.runs);
-    assert.equal(Number(hud.liveRuns), s.match.runs);
-    assert.equal(Number(hud.wkts), s.match.wickets);
-    assert.equal(hud.overs, '1.0');
-    assert.ok(await page.isVisible('#over'));
-    await page.screenshot({ path: path.join(SHOTS, 'game-over.png') });
-    assert.deepEqual(errors, []);
-    await context.close();
-  });
-
-  test('TC-E5 lofted autoplay registers contact through the real render loop', async () => {
-    const { page, context } = await open({ width: 1280, height: 720 });
-    await page.evaluate(() => {
-      const g = window.cricketGame; g.seed(5); g.debug.autoplay = 'loft'; g.debug.timeScale = 1;
-      g.start({ difficulty: 'easy', overs: 2, wickets: 10 });
-    });
-    let contacts = 0;
-    for (let i = 0; i < 6; i++) {
-      await waitPhase(page, 'result', 8000);
-      const s = await state(page);
-      if (s.lastJudge && s.lastJudge.type === 'contact') { contacts++; assert.equal(s.lastJudge.timing, 'perfect'); }
-      if (i === 0) await page.screenshot({ path: path.join(SHOTS, 'shot-in-flight.png') });
-      await waitPhase(page, 'runup', 8000);
+      if (document.querySelector('#break:not(.hidden)')) document.querySelector('#bBreak').click();
     }
-    assert.ok(contacts >= 4, 'most balls should be struck: ' + contacts);
-    await context.close();
+    return { phase: a.sim.phase, result: a.sim.match.result };
   });
+  assert.equal(res.phase, 'over'); assert.ok(res.result && res.result.text);
+  // Poll on an interval (rAF polling crawls under software rendering).
+  // Poll from Node: in-page timers can be starved by the software-rendered frame loop in CI.
+  await until(page, () => !document.querySelector('#results').classList.contains('hidden'));
+  await page.screenshot({ path: `${SHOTS}/results.png` });
+  assert.match(await page.textContent('#resText'), /won|tied/);
+  await page.click('#bAgain');
+  await until(page, () => !!window.__crease.sim && window.__crease.sim.match.innings.length >= 1 && document.querySelector('#results').classList.contains('hidden'), 120000);
+  await page.evaluate(() => window.__crease.manualOff());
+  await page.keyboard.press('Escape'); await page.click('#bQuit');
+  assert.ok(await page.isVisible('#menu'));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
 
-  test('TC-E6 no shot offered → balls pass, wickets fall or dots; score stays consistent', async () => {
-    const { page, context } = await open({ width: 1280, height: 720 });
-    await page.evaluate(() => {
-      const g = window.cricketGame; g.seed(3); g.debug.autoplay = null; g.debug.timeScale = 4;
-      g.start({ difficulty: 'hard', overs: 2, wickets: 3 });
+test('E2E-7 pause/resume, restart, save & continue', async () => {
+  const { ctx, page } = await open();
+  await startMode(page, 'quick', { '#sDiff': 'easy', '#sToss': '0' });
+  await page.evaluate(() => window.__crease.advance(25, (s) => !(s.phase === 'between' && s.innings.balls >= 2)));
+  const before = await state(page);
+  await page.evaluate(() => window.__crease.manualOff());
+  await page.click('#bPause'); assert.ok((await state(page)).paused);
+  await page.waitForTimeout(500);
+  assert.equal(JSON.stringify((await state(page)).m.innings), JSON.stringify(before.m.innings), 'nothing changes while paused');
+  await page.click('#bResume'); assert.equal((await state(page)).paused, false);
+  await page.keyboard.press('Escape'); await page.click('#bQuit');
+  assert.ok(await page.isVisible('#bContinue'), 'continue offered');
+  await page.click('#bContinue');
+  await page.waitForFunction(() => window.__crease.sim && document.querySelector('#loading').classList.contains('hidden'));
+  const after = await state(page);
+  assert.equal(after.m.innings[0].balls, before.m.innings[0].balls, 'resumed at the same ball');
+  await page.keyboard.press('Escape'); await page.click('#bRestart');
+  await page.waitForFunction(() => window.__crease.sim && document.querySelector('#loading').classList.contains('hidden'));
+  assert.equal((await state(page)).m.innings[0].balls, 0, 'restart resets the match');
+  await ctx.close();
+});
+
+const VIEWPORTS = [
+  { name: 'desktop-1920', width: 1920, height: 1080 },
+  { name: 'laptop-1366', width: 1366, height: 768 },
+  { name: 'phone-landscape', width: 844, height: 390, touch: true, dpr: 2 },
+  { name: 'tablet-portrait', width: 768, height: 1024, touch: true, dpr: 2 },
+];
+for (const vp of VIEWPORTS) {
+  test(`E2E-8 layout ${vp.name}: HUD, radar, buttons and touch controls fit without overlap`, async () => {
+    const { ctx, page, errors } = await open({ width: vp.width, height: vp.height }, vp);
+    await page.screenshot({ path: `${SHOTS}/menu-${vp.name}.png` });
+    await startMode(page, 'quick', { '#sDiff': 'easy', '#sToss': '0' });
+    await page.evaluate(() => window.__crease.advance(4, (s) => s.phase !== 'runup' || s.phaseT < 1.5));
+    await page.screenshot({ path: `${SHOTS}/play-${vp.name}.png` });
+    const L = await page.evaluate(() => {
+      const r = (sel) => { const e = document.querySelector(sel); if (!e || e.classList.contains('hidden')) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+      const btns = [...document.querySelectorAll('#touch .tb')].map((e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; });
+      return { hud: r('.sb'), radar: r('#radar'), top: r('#topbar'), touch: r('#touch'), btns, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, W: innerWidth, H: innerHeight };
     });
-    await page.waitForFunction(() => window.cricketGame.state().screen === 'over', null, { timeout: 40000 });
-    const m = (await state(page)).match;
-    assert.equal(m.runs, m.extras, 'without hitting, the only runs are wides');
-    assert.ok(m.wickets === 3 || m.balls === 12);
-    assert.equal(m.wickets, m.dismissals.length);
-    for (const d of m.dismissals) assert.ok(['bowled', 'lbw'].includes(d), d);
-    await context.close();
-  });
-
-  test('TC-E7 restart: from game over and from pause, everything resets', async () => {
-    const { page, context } = await open({ width: 1280, height: 720 });
-    await page.evaluate(() => {
-      const g = window.cricketGame; g.seed(9); g.debug.autoplay = 'ground'; g.debug.timeScale = 4;
-      g.start({ difficulty: 'easy', overs: 1, wickets: 3 });
-    });
-    await page.waitForFunction(() => window.cricketGame.state().screen === 'over', null, { timeout: 30000 });
-    await page.click('#btnAgain');
-    let s = await state(page);
-    assert.equal(s.screen, 'playing'); assert.equal(s.phase, 'runup');
-    assert.deepEqual([s.match.runs, s.match.wickets, s.match.balls, s.match.extras], [0, 0, 0, 0]);
-    assert.ok(await page.isHidden('#over'));
-    assert.equal(await page.textContent('#runs'), '0');
-    assert.equal(await page.textContent('#overs'), '0.0');
-    assert.equal(await page.textContent('#recent'), '');
-    assert.equal(s.flight, false);
-    // Play a bit, pause, restart from the pause menu.
-    await waitPhase(page, 'result', 8000);
-    await page.keyboard.press('KeyP');
-    assert.equal((await state(page)).screen, 'paused');
-    await page.click('#btnRestartP');
-    s = await state(page);
-    assert.equal(s.screen, 'playing'); assert.equal(s.match.balls, 0); assert.equal(s.match.runs, 0);
-    assert.ok(await page.isHidden('#pause'));
-    // Back to menu and start again: settings preserved, fresh match.
-    await page.keyboard.press('KeyP');
-    await page.click('#btnMenuP');
-    assert.equal((await state(page)).screen, 'menu');
-    await page.click('#btnStart');
-    s = await state(page);
-    assert.equal(s.screen, 'playing'); assert.equal(s.match.difficulty, 'easy'); assert.equal(s.match.balls, 0);
-    await context.close();
-  });
-
-  test('TC-E8 keyboard: Space swings; P pauses and freezes the simulation', async () => {
-    const { page, context } = await open({ width: 1280, height: 720 });
-    await page.evaluate(() => { const g = window.cricketGame; g.debug.autoplay = null; g.debug.timeScale = 1; g.start({ difficulty: 'easy', overs: 2, wickets: 3 }); });
-    await waitPhase(page, 'delivery');
-    await page.keyboard.press('Space');
-    assert.equal((await state(page)).swung, true);
-    await waitPhase(page, 'runup', 8000);
-    await page.keyboard.press('KeyP');
-    const a = await state(page);
-    await page.waitForTimeout(600);
-    const b = await state(page);
-    assert.equal(b.screen, 'paused');
-    assert.equal(b.phase, a.phase); assert.equal(b.match.balls, a.match.balls);
-    await page.keyboard.press('KeyP');
-    assert.equal((await state(page)).screen, 'playing');
-    await context.close();
-  });
-
-  test('TC-E9 keyboard footwork moves the batter within limits', async () => {
-    const { page, context } = await open({ width: 1280, height: 720 });
-    await page.evaluate(() => { const g = window.cricketGame; g.debug.autoplay = null; g.debug.timeScale = 1; g.start({ difficulty: 'easy', overs: 2, wickets: 3 }); });
-    await waitPhase(page, 'runup');
-    const x0 = (await state(page)).batX;
-    await page.keyboard.down('ArrowRight'); await page.waitForTimeout(250); await page.keyboard.up('ArrowRight');
-    const x1 = (await state(page)).batX;
-    assert.ok(x1 > x0, 'moved to the off side');
-    await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(900); await page.keyboard.up('ArrowLeft');
-    const x2 = (await state(page)).batX;
-    assert.ok(x2 >= -0.75 - 1e-9 && x2 < x1, 'moved back, clamped at leg-side limit');
-    await context.close();
-  });
-
-  test('TC-E10 touch: tapping HIT swings, holding ▶ moves', async () => {
-    const { page, context } = await open({ width: 390, height: 844 }, { touch: true, dpr: 2 });
-    await page.evaluate(() => { const g = window.cricketGame; g.debug.autoplay = null; g.debug.timeScale = 1; g.start({ difficulty: 'easy', overs: 2, wickets: 3 }); });
-    await waitPhase(page, 'runup');
-    const x0 = (await state(page)).batX;
-    const box = await page.locator('.move[data-move="1"]').boundingBox();
-    await page.dispatchEvent('.move[data-move="1"]', 'pointerdown', { pointerId: 7, isPrimary: true, clientX: box.x + 5, clientY: box.y + 5 });
-    await page.waitForTimeout(200);
-    await page.dispatchEvent('.move[data-move="1"]', 'pointerup', { pointerId: 7, isPrimary: true });
-    assert.ok((await state(page)).batX > x0);
-    await waitPhase(page, 'delivery');
-    await page.tap('#btnHit');
-    assert.equal((await state(page)).swung, true);
-    await context.close();
-  });
-
-  test('TC-E12 Space after clicking Pause/Resume swings and does not re-press the button', async () => {
-    const { page, context } = await open({ width: 1280, height: 720 });
-    await page.evaluate(() => { const g = window.cricketGame; g.debug.autoplay = null; g.debug.timeScale = 1; g.start({ difficulty: 'easy', overs: 2, wickets: 3 }); });
-    await page.click('#btnPause');
-    assert.equal((await state(page)).screen, 'paused');
-    await page.click('#btnResume');
-    assert.equal((await state(page)).screen, 'playing');
-    await waitPhase(page, 'delivery');
-    await page.keyboard.press('Space');
-    const s = await state(page);
-    assert.equal(s.screen, 'playing', 'Space must not toggle pause');
-    assert.equal(s.swung, true);
-    await page.click('#btnPause');
-    await page.keyboard.press('Space');
-    assert.equal((await state(page)).screen, 'paused', 'Space while paused does nothing');
-    await context.close();
-  });
-
-  test('TC-E11 corrupted saved settings fall back to safe defaults', async () => {
-    const { page, context, errors } = await open({ width: 800, height: 600 });
-    await page.evaluate(() => localStorage.setItem('crease.settings', JSON.stringify({ difficulty: 'godmode', overs: 0, wickets: 'x' })));
-    await page.reload();
-    await page.waitForFunction(() => !!window.cricketGame);
-    await page.click('#btnStart');
-    const s = await state(page);
-    assert.equal(s.screen, 'playing');
-    assert.deepEqual([s.match.difficulty, s.match.overs, s.match.maxWickets], ['medium', 2, 3]);
+    const inside = (b) => b.l >= -1 && b.t >= -1 && b.r <= L.W + 1 && b.b <= L.H + 1;
+    const overlap = (a, b) => a && b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    for (const k of ['hud', 'radar', 'top']) assert.ok(L[k] && inside(L[k]), k + ' inside viewport');
+    assert.ok(!overlap(L.hud, L.radar) && !overlap(L.hud, L.top) && !overlap(L.radar, L.top), 'HUD elements do not overlap');
+    assert.ok(L.sw <= L.W && L.sh <= L.H, 'no page scroll');
+    if (vp.touch) {
+      assert.ok(L.touch, 'touch controls shown on touch devices');
+      for (const b of L.btns) { assert.ok(inside(b), 'touch button on screen'); assert.ok(b.w >= 40 && b.h >= 36, 'touch target size'); assert.ok(!overlap(b, L.hud), 'button clear of scoreboard'); }
+      for (let i = 0; i < L.btns.length; i++) for (let j = i + 1; j < L.btns.length; j++) assert.ok(!overlap(L.btns[i], L.btns[j]), 'touch buttons do not overlap');
+    } else assert.equal(L.touch, null, 'no touch controls on desktop');
     assert.deepEqual(errors, []);
-    await context.close();
+    await ctx.close();
   });
+}
+
+test('E2E-9 touch: tapping HIT plays a shot; RUN calls a run after contact; replay plays', async () => {
+  const { ctx, page, errors } = await open({ width: 844, height: 390 }, { touch: true, dpr: 2 });
+  await startMode(page, 'practice', { '#sDiff': 'easy', '#sFocus': 'full', '#sBowler': 'pace' });
+  await toPressPoint(page);
+  await page.tap('#touch [data-act="attack"]');
+  assert.ok(await page.evaluate(() => !!window.__crease.sim.shot), 'HIT button played a shot');
+  await page.evaluate(() => window.__crease.advance(0.5));
+  const hit = await page.evaluate(() => !!(window.__crease.sim.ballState && window.__crease.sim.ballState.hit));
+  if (hit) {
+    await page.tap('#touch [data-act="run"]');
+    assert.ok(await page.evaluate(() => window.__crease.sim.run.active || window.__crease.sim.run.runs > 0 || window.__crease.sim.ballState.boundary), 'RUN registered');
+  }
+  await page.evaluate(() => window.__crease.advance(12, (s) => s.phase !== 'dead'));
+  await page.evaluate(() => window.__crease.manualOff());
+  await page.click('#bReplay');
+  assert.ok(await page.evaluate(() => window.__crease.replaying), 'replay started');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/replay-mobile.png` });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('E2E-10 corrupted saved data is handled gracefully', async () => {
+  const { ctx, page, errors } = await open(undefined, { storage: { 'crease3d.settings': '{"quality":"ultra","scale":"x","keys":{"attack":5}}', 'crease3d.save': '{"cfg":{},"match":"{broken"}' } });
+  await page.click('#bContinue');
+  await page.waitForSelector('#menu:not(.hidden)');
+  assert.equal(await page.evaluate(() => localStorage.getItem('crease3d.save')), null, 'bad save discarded');
+  await startMode(page, 'quick');
+  assert.ok(await page.evaluate(() => !!window.__crease.sim));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('E2E-11 camera modes, floodlit night and evening render without errors', async () => {
+  const { ctx, page, errors } = await open();
+  for (const time of ['night', 'evening']) {
+    await startMode(page, 'practice', { '#sTime': time, '#sBowler': 'spin' });
+    for (const cam of ['broadcast', 'batter', 'bowler', 'side']) {
+      await page.evaluate((c) => { window.__crease.view.setCameraMode(c); window.__crease.view.snapCamera(); window.__crease.advance(2.2, (s) => s.phase !== 'live'); }, cam);
+      await page.screenshot({ path: `${SHOTS}/${time}-${cam}.png` });
+    }
+    await page.evaluate(() => window.__crease.manualOff());
+    await page.keyboard.press('Escape'); await page.click('#bQuit');
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
 });

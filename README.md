@@ -1,145 +1,146 @@
-# Crease — 2D Cricket Batting Game
+# Crease — 3D Cricket
 
-A browser cricket batting game built with **HTML5 Canvas, CSS and vanilla JavaScript**. You face a bowler from behind the stumps, read the length and line, and time your shot. It has no backend, no build step to play and no runtime dependencies, and it runs on desktop and mobile.
+A 3D cricket batting game for desktop and mobile browsers. It is built with **Three.js r187** (MIT) and vanilla JavaScript ES modules, with no backend, no API keys and no build step.
 
-**▶ Play: https://avinashowgre.github.io/crease-cricket/** (works on phones; add it to your home screen for full-screen play)
+You bat against an adaptive AI bowler and an AI fielding side. Every outcome comes from a physics simulation of the actual bat–ball contact: where the ball hits the bat, the bat's speed, the face angle and the timing.
 
-![Gameplay](tests/screenshots/play-desktop.png)
+▶ **Play:** https://avinashowgre.github.io/crease-cricket/ (once GitHub Pages is enabled, see [Deployment](#deployment)). The previous 2D version is tagged `v1.0.0-2d`.
+
+![Broadcast view](docs/screenshots/play-desktop-1920.png)
+
+| Mobile (landscape, touch) | Floodlit night, side-on camera |
+|---|---|
+| ![](docs/screenshots/play-phone-landscape.png) | ![](docs/screenshots/night-side.png) |
+
+| Cover drive at contact (front / side / rear) | Pull shot at contact |
+|---|---|
+| ![](docs/screenshots/coverDrive_0.00.png) | ![](docs/screenshots/pull_0.00.png) |
 
 ## Quick start
 
-| Option | How |
-|---|---|
-| Just play | Open `dist/cricket-standalone.html` in any modern browser (one self-contained file). |
-| Play from source | Open `src/index.html` directly, or serve the folder: `npm start` → http://localhost:8080 |
-| Run tests | `npm install` (installs Playwright for the browser tests), then `npm test` |
-| Rebuild the single file | `npm run build` |
+```bash
+npm start      # serves src/ at http://localhost:8080 (Node ≥ 20, no dependencies)
+# or: python3 -m http.server -d src 8080
+```
 
-Requirements: any evergreen browser (Chrome, Edge, Firefox, Safari 15+, iOS/Android browsers). Node ≥ 18 is needed only for the tests and build.
+ES modules need an HTTP server, so opening `index.html` directly from disk will not work. The animation inspector (any shot, any moment, front, side and rear cameras) is at `/viewer.html`.
 
-## How to play
+- **Production build:** none is needed. `src/` is the deployable site.
+- **Tests:** `npm install` (installs Playwright, for the browser tests only), then `npm test`.
 
-| Action | Desktop | Mobile |
-|---|---|---|
-| Ground shot (safe, max 4) | `Space` / `J` / click the field | **HIT** button or tap the field |
-| Lofted shot (can go for 6, can be caught) | `L` / `K` / `↑` | **LOFT** button |
-| Footwork (shuffle across) | `←` `→` or `A` `D` (hold) | hold **◀ ▶** |
-| Pause / resume | `P` / `Esc` | ❚❚ button |
-| Mute | `M` | 🔊 button |
-| Restart (paused or game over) | `R` | menu buttons |
+## Controls
 
-**Timing is everything.** The bat reaches its sweet spot 120 ms after you press. When the ball meets the bat:
+| Action | Keyboard (remappable) | Mouse | Touch | Gamepad |
+|---|---|---|---|---|
+| Attacking ground shot | `J` / `Space` | Left click | **HIT** | A |
+| Lofted shot | `K` | Right click | **LOFT** | X |
+| Defensive block | `L` | Middle click | **BLOCK** | B |
+| Sweep (reverse when aiming off side) | `H` | — | **SWEEP** | Y |
+| Leave | `N` | — | **LEAVE** | — |
+| Aim towards screen left / right | `←` `→` / `A` `D` (hold) | Pointer position | ◀ ▶ (hold) | Left stick |
+| Front foot / back foot | `↑` / `↓` (hold) | — | ▲ ▼ (hold) | Left stick |
+| Power swing | `Shift` (hold) | — | **PWR** (hold) | RT |
+| Run / call another run | `R` / `E` | — | **RUN** | RB |
+| Turn back (cancel run) | `Q` | — | **BACK** | LB |
+| Camera / replay / pause | `C` / `V` / `Esc` `P` | Buttons | Buttons | Start = pause |
 
-- **Perfect** (inside the perfect window): a clean shot straight down the ground. Lofted, it carries for **six**.
-- **Early / Late** (inside the good window): early sends the ball to the **leg side** (left), late to the **off side** (right). It comes off the bat with less power.
-- **Edge** (inside the edge window): it goes fine behind the wicket and may be **caught behind** or at slip.
-- **Miss** (outside the edge window, or the ball out of the bat's reach): the ball carries on and may hit the pad (**LBW** if in line) or the stumps (**bowled**).
+Pressing a shot starts the swing. The bat reaches the contact point 0.26 s later, so you time the press as the ball approaches. Shot selection combines your intent (button, direction, footwork) with what the batter can read of the delivery (length, line, height). The bat then aims at where the ball will cross the batter's hitting zone, so wrong shot choices and bad timing produce misses, edges and mistimed shots. An in-game tutorial is under **How to play**.
 
-Once you're in, the field decides the result. Ground shots hit at an infielder are stopped, and lofted shots that land near a fielder are **caught**. Balls left far outside the line are **wides** (+1, rebowled). Choose difficulty, overs (1/2/5) and wickets (3/5/10) on the menu. Best scores are saved per setting in `localStorage`.
+## What's in the game
 
-## Difficulty levels
-
-| | Easy | Medium | Hard |
-|---|---|---|---|
-| Pace | 80–95 km/h | 105–125 km/h | 130–150 km/h |
-| Swing (air, m/s²) | ±0.5 | ±1.2 | ±2.0 |
-| Seam/spin off pitch (m/s) | ±0.2 | ±0.5 | ±0.9 |
-| Perfect window | ±40 ms | ±28 ms | ±20 ms |
-| Good window | ±95 ms | ±72 ms | ±56 ms |
-| Edge window | ±170 ms | ±135 ms | ±110 ms |
-| Edge caught chance | 15% | 35% | 50% |
-| Fielder catch / cut-off arc | 8° / 6° | 10° / 8° | 12° / 10° |
-| Length mix | mostly full/good | + more yorkers & bouncers | aggressive yorkers & bouncers |
+- **Modes:** quick match (2 overs), T20, ODI, custom match (1–50 overs, 1–10 wickets) and practice nets (choose pace, spin or mixed, and a length focus). You choose to bat first, chase, or toss.
+- **Settings:** six fictional teams, four difficulty levels (Beginner, Intermediate, Advanced, Expert), five pitch types (balanced, green, dry, hard, dusty) that change bounce, seam, spin and outfield speed, day, evening or floodlit night, wind, right- or left-handed batting, and optional auto-running.
+- **Batting shots (18 variants):** straight, on, off, cover and square drives; lofted straight, on and cover drives; pull and hook; square and late cuts; sweep and reverse sweep; flick; forward and back-foot defence; and leave. Each has a stance with breathing idle, a trigger movement, backlift, footwork, weight transfer, hip, shoulder and wrist rotation, physics-driven contact, follow-through and a stepped recovery. All are mirrored for left-handers.
+- **Rules:** runs, boundaries, singles, twos and threes, strike rotation, ends changed each over, wides (off side, leg side, over head height), no-balls (front foot, above-waist full toss) with free hits, byes and leg byes. Dismissals are bowled, caught, LBW (pitching, impact and projected path), run out and stumped. Innings, targets, results by runs or wickets, and ties are all covered, and no bowler can bowl consecutive overs.
+- **AI bowling:** pace (inswing, outswing, seam), off- and leg-spin, yorkers, full, good, short and bouncers, and slower balls. It adapts to where the batter scores or struggles, the match phase, the required rate and the pitch. Difficulty changes accuracy, variation and pace, never information: the AI cannot see player input (test GAME-3). Bowlers tire over a spell, losing pace and overstepping more.
+- **AI fielding:** fielders predict the ball's path, choose interception points (catches preferred, with dive reach), run with acceleration, catch with a success probability based on the chance's difficulty, misfield and drop occasionally, and throw to the end with the best run-out chance. The keeper takes the ball, concedes byes on fumbles and stumps out-of-ground batters. Field settings change with bowler type, the batter's handedness and the death overs.
+- **Presentation:**
+  - **Stadium:** grass shaded in-shader, a textured pitch with creases and wear, boundary rope, advertising boards (invented brands), sight screens, stands with an animated instanced crowd (2,200–9,000 spectators), and floodlight towers.
+  - **Lighting:** day, evening and night with shadows and ACES tone mapping.
+  - **Cameras:** broadcast, behind the batter, behind the bowler and side-on, plus automatic ball-tracking and boundary cameras. Slow-motion replays play automatically after big moments.
+  - **Audio:** synthesised sound for bat impacts by impact quality (middle, edge, handle), pads, bounces, stumps, footsteps, crowd ambience and reactions, and ambient music, each with its own volume control.
+- **UI:** loading screen, scoreboard (score, overs, CRR, target and RRR, batters, bowler figures), ball-by-ball chips, field radar, timing feedback with shape and text as well as colour, pause, settings (quality, camera, UI scale, four volumes, reduced motion, auto-replays, key remapping), statistics, full scorecards, and save-and-continue for unfinished matches. Corrupted saved data is detected and discarded.
 
 ## Architecture
 
 ```
-src/
-  index.html   markup: canvas, HUD, menus, touch controls
-  style.css    responsive layout (vmin-based sizing, safe-area insets, ≥44px touch targets)
-  engine.js    PURE game logic, no DOM: physics, collision, timing, shot resolution, scoring, camera
-  game.js      rendering, input, audio, state machine (menu → run-up → delivery → result → …)
-tests/
-  engine.test.js   unit tests (node:test), 44 cases
-  e2e.test.js      browser tests (Playwright), 15 cases
-  screenshots/     generated by the e2e run
-scripts/build.js   inlines everything into dist/cricket-standalone.html
-TEST_CASES.md      test case catalogue and latest results
+src/js/main.js            app controller: screens, fixed-timestep loop, input→sim, sim events→UI/audio/view
+src/js/game/sim.js        GameSim — the whole game, render-independent (120 Hz step; 1 ms ball physics)
+src/js/game/rules.js      match state and laws of cricket (pure, deterministic, serialisable)
+src/js/game/ai.js         adaptive bowling AI          src/js/game/field.js   placements, prediction, interception, catching
+src/js/game/input.js      keyboard/mouse/touch/gamepad src/js/game/audio.js   Web Audio synthesis (fx / crowd / music buses)
+src/js/physics/ball.js    gravity, quadratic drag, swing, Magnus drift, bounce (restitution, friction, seam, spin),
+                          pitch types, wind, ball wear, delivery solver
+src/js/physics/collide.js sphere–OBB/capsule/stump tests, bat blade model, bat–ball impulse model
+src/js/anim/rig.js        23-bone human skeleton (anthropometric proportions)
+src/js/anim/pose.js       full-body solver: two-bone IK legs/arms, head look, two-handed grip
+src/js/anim/shots.js      shot library, swing-mechanics generator, shot selection, left-hand mirroring
+src/js/anim/clip.js       keyframes (Hermite; zero-velocity planted feet; slerped bat orientation), recovery steps
+src/js/anim/fit.js        body fitting: hands on bat, feet planted, no over-extension
+src/js/anim/batter.js     batter state machine     src/js/anim/actors.js  footstep planner, bowling action, fielders, umpires
+src/js/render/*           stadium, procedural characters/equipment/textures, cameras, replays (GameView)
+src/vendor/               Three.js r187 (MIT)
+tests/  tools/            automated tests; dev server, shot QA, screenshot sheets, autoplay, perf
 ```
 
-`engine.js` is a UMD module (`window.CricketEngine` in the browser, `require()` in Node). Every rule is in this file, so it can be tested without a browser. `game.js` only draws and handles input.
+**Key decisions:**
 
-### Physics model
+- **Simulation and rendering are separate.** `GameSim` contains all gameplay, uses no DOM, and runs whole matches headless in Node. The renderer only reads state and events.
+- **Fixed timestep.** Gameplay runs at 120 Hz with an accumulator. The ball integrates at 1 ms substeps, with crossing and touchdown points interpolated, so results don't depend on frame rate.
+- **Visible contact is the physics contact.** The bat pose is a pure function of time. The physics samples the same pose that is drawn, and IK solves the hands onto it, so the ball meets the bat where you see it.
+- **Continuous collision.** The ball is swept against the blade box and handle capsule with 4× sub-stepping near the bat. A 160 km/h ball cannot tunnel through (test COL-4).
+- **Bat-ball impact model.** Restitution falls away from the sweet spot. Effective bat mass depends on where the ball hits, face edges deflect the ball, Coulomb friction is applied, and soft hands on defensive shots deaden it. Exit velocity therefore comes from the impact point, bat velocity, face angle and timing; no trajectory is predetermined.
+- **Animation is keyframed and IK-driven.** Around contact, the swing is generated from mechanics: rotation about the wrists at the target sweet-spot speed, with decay after impact. A fitting pass keeps hands on the bat and feet planted, and a shared reach constraint guarantees equipment stays attached at runtime.
 
-- World units are metres. The pitch is 20.12 m and the ball is released 18.9 m from the batter's stumps at 2.1 m high.
-- `createDelivery` picks a length (yorker / full / good / short / bouncer), a line, pace, swing and seam. It then **solves the launch velocity** so the ball pitches exactly on that spot despite gravity and swing (verified to within 8 cm by test TC-P1).
-- Integration is semi-implicit Euler at a fixed **1/480 s substep**, independent of frame rate. Bounce uses restitution 0.55, forward friction 0.9 and a lateral seam/spin kick, and swing stops once the ball has pitched.
-- Crossings of the bat plane (z = 1.2 m) and the stumps plane (z = 0) are **interpolated within the substep**, so timing accuracy doesn't depend on fps (TC-P5: 30 fps vs 144 fps differ by < 1 ms).
-- After contact the ball flies with launch angle 4° (ground) or 32° (lofted) and drag-adjusted carry. A perfect loft carries ~74 m against a 65 m boundary.
+## Performance report (measured)
 
-### Collision detection
+| Measurement | Value | How |
+|---|---|---|
+| Simulation + animation (15 characters) per 60 Hz frame | median **0.48 ms**, p95 1.24 ms, p99 2.68 ms, max 9.5 ms | `node tools/perf.js` (2 minutes of play) |
+| Draw calls / triangles: high / medium / low | 476 / 188 k · 476 / 117 k · 241 / 61 k | `view.stats()` at 1280×720 |
+| JS heap after loading a match | 20–28 MB | `performance.memory` |
+| Time from Start to playable | 1.7–2.6 s | Playwright |
+| Input latency (key → shot committed) | < 16 ms (same frame) | E2E-5 |
 
-The ball is a circle (r = 3.6 cm), tested against axis-aligned rectangles in the plane where it crosses:
-
-| Rect | Extent |
-|---|---|
-| Bat | batter x − 0.30 m … x + 1.05 m, 0 … 1.55 m high (only "live" inside the timing edge window) |
-| Pad | batter x ± 0.22 m, 0 … 0.6 m |
-| Body | batter x ± 0.22 m, 0.6 … 1.8 m |
-| Stumps | ± 11.43 cm, 0 … 71.1 cm |
-
-Order of checks at the bat plane: bat (if swung and timing ≠ miss) → pad (LBW if the ball would hit the stumps) → body. At the stumps plane: bowled → wide (|x| > 0.95 m) → beaten.
-
-### Rendering
-
-A pinhole camera sits behind the batter. `computeView(W, H)` adapts focal length and camera height to the screen's aspect ratio, so the full pitch fills both portrait phones and ultrawide monitors. Static scenery (sky, crowd, stripes, rope, pitch, creases) is drawn once to an offscreen canvas on resize. Each frame draws the fielders, bowler, batter, stumps and ball sorted by depth. The canvas backing store uses `devicePixelRatio` (capped at 2) for sharp rendering on phones.
-
-### Test hooks
-
-`window.cricketGame` exposes `start(opts)`, `restart()`, `pause()`, `resume()`, `toMenu()`, `swing(lofted)`, `seed(n)` and `state()`, plus `debug.autoplay` (`'ground'` / `'loft'`: swings at the predicted perfect moment), `debug.autoOffsetMs` and `debug.timeScale`. The browser tests use these hooks. They don't affect normal play.
+**Not measured:** real GPU frame rate. This environment has no GPU; Chrome ran on SwiftShader, a CPU rasteriser, at a few frames per second. The **60 FPS desktop target is unverified on real hardware**, although the CPU-side cost above leaves about 14 ms per frame for rendering. Quality presets (auto, low, medium and high) control pixel ratio, shadows, mesh detail and crowd size.
 
 ## Testing
 
 ```bash
-npm install          # Playwright only (free, MIT); tests use node:test, no other frameworks
-npm run test:unit    # 44 engine tests, < 1 s
-npm run test:e2e     # 15 browser tests (uses Playwright's Chromium, or CHROME_PATH=/path/to/chrome)
+npm run test:unit        # 70 tests: physics, collision, 36 animation checks, rules, AI, fielding, full headless matches
+npm run test:e2e         # 14 Playwright tests in Chrome (menus, settings, modes, full match, layouts, touch, saves)
+npm run validate:shots   # 18 shots × 6 moments × front/side/rear → tests/screenshots/shots/
+node tools/shot-report.js        # per-shot QA: contact accuracy, bat speed, hands on bat, foot slide, reach
+node tools/autoplay.js 3 quick medium   # headless matches with outcome statistics
 ```
 
-Coverage by requirement:
+**Latest run: 84 of 84 passed.** See [TEST_RESULTS.md](TEST_RESULTS.md) for every test and the defect report (18 defects found and fixed).
 
-| Requirement | Tests |
+## Deployment
+
+The site is static. `.github/workflows/pages.yml` runs the unit tests and publishes `src/` to GitHub Pages on every push to `main`. One-time setup: in **Settings → Pages**, set the source to **GitHub Actions** (the repository must be public on a free plan). Any other static host works too: upload `src/`.
+
+## Assets and licensing
+
+All visuals and audio are generated in code. The only third-party code is Three.js (MIT). Team, brand and player names are fictional; no real-player likenesses are used. See [ASSETS.md](ASSETS.md).
+
+## Known limitations (what is not complete)
+
+| Area | Status |
 |---|---|
-| Scoring | TC-S1…S10 (unit), TC-E4, TC-E6 (HUD vs engine) |
-| Realistic ball movement | TC-P1…P6 |
-| Collision detection | TC-C1…C10 |
-| Timing-based batting and shot outcomes | TC-T1…T8, TC-E5 |
-| Difficulty levels | TC-P2, TC-P6, TC-T7 |
-| Responsiveness | TC-R1 (9 screen sizes), TC-R2, TC-E2 (4 devices), TC-E3 |
-| Responsive controls (keyboard / touch) | TC-E8, TC-E9, TC-E10, TC-E12 |
-| Game restart | TC-E7 |
-| Robustness | TC-S8, TC-E11 |
+| Photoreal humans, facial expressions | **Partial.** Characters are procedural, properly proportioned and skinned on a 23-bone rig, with sculpted heads and textured kit, but they are not photoreal and have no facial expressions. No scanned or artist-made models or motion capture could be obtained in this environment. The rig can take licensed GLB characters later. |
+| Distinct shot animations | 15 of the 16 listed shots have distinct animations (18 variants in all). "Attempted shot and miss" is a physical miss with the normal follow-through, not a separate beaten reaction. |
+| Player-controlled bowling, bowling practice | **Not implemented.** The user always bats. |
+| AI batting | **Partial.** The opponent's innings is a ball-by-ball statistical simulation that isn't played out visually. |
+| Super over | **Not implemented.** Ties are reported as ties. |
+| Hit wicket; stumping | Hit wicket is in the rules but not detected in play. Stumping is detected, but shots keep the back foot grounded, so it rarely happens (no "advance down the pitch" footwork). |
+| Fielding animation | Catches include dive reach, but there is no dive animation. Throws follow parabolic arcs. Fielders don't avoid each other. |
+| Batter stamina, commentary, umpire voice | Not implemented. Umpire signals are visual: out, four, six and wide. Bowler fatigue is implemented. |
+| Team selection | Fictional names and colours with generated squads. No per-player attributes in play. |
+| Gamepad | Standard mapping only. Not remappable. |
+| TypeScript | Not used: no compiler was installable here. Modules use plain JavaScript with documented types. |
+| 60 FPS on desktop GPUs | Unverified (no GPU available here). |
 
-See **[TEST_CASES.md](TEST_CASES.md)** for every case and the latest results.
+## Future improvements
 
-### Defects found during validation (all fixed)
-
-| # | Defect | Found by | Fix |
-|---|---|---|---|
-| D1 | `createMatch({overs: 0})` silently became 2 overs (`0 \|\| 2`) instead of rejecting the bad value | TC-S8 | Explicit null check, and overs/wickets must be positive integers |
-| D2 | Corrupted `localStorage` settings (e.g. `overs: "x"`) could crash the game when a match started | review → TC-E11 | Settings are checked against allowed values on load |
-| D3 | On phones (portrait and landscape) the pause/mute buttons covered the scoreboard | e2e screenshots → TC-E2 overlap asserts | Buttons moved under the field radar |
-| D4 | In portrait the batter and ball were too small (focal length was limited by 0.62 × width) | e2e screenshots | Width limit raised to 0.95 × width, minimum ball radius 3 px. TC-R1 re-verified |
-| D5 | After clicking Pause/Resume the button kept focus, so pressing Space to bat also re-pressed it | code review → TC-E12 | Buttons lose focus after a click. Enter on a focused menu button no longer starts twice |
-| D6 | The radar ignored the iOS safe-area inset (CSS `env()` read as an unresolved string) | code review | Inset is measured with a probe element |
-| D7 | A stray "worn pitch" patch drew as an odd rectangle | screenshot review | Removed |
-
-## Customising
-
-- Difficulty and field placement: the `DIFFICULTY`, `LENGTHS` and `FIELD` constants in `engine.js`.
-- Physical constants (bat reach, swing lead, boundary size): the `C` object in `engine.js`.
-- Colours and sizes of the UI: CSS variables at the top of `style.css`.
-
-## Licence
-
-MIT. No third-party assets are used. All graphics are drawn in code and sounds are synthesised with the Web Audio API.
+Licensed or commissioned GLB characters with facial rigs and motion-capture blending; player-controlled bowling with an AI batter reusing the shot system; dive, slide and relay-throw animations; super overs, tournaments and career mode; a GPU timing overlay; and merged materials or instancing to bring draw calls below 150.

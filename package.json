@@ -1,18 +1,17 @@
 {
-  "name": "crease-cricket-batting",
-  "version": "1.0.0",
-  "description": "2D/2.5D cricket batting game in HTML5 Canvas, CSS and vanilla JavaScript. No backend, no runtime dependencies.",
+  "name": "crease-cricket",
+  "version": "2.0.0",
+  "description": "3D cricket batting game: rigged characters, physics-driven bat-ball contact, broadcast presentation. Three.js, no backend.",
   "license": "MIT",
   "private": true,
+  "type": "module",
   "scripts": {
-    "start": "npx --yes http-server src -p 8080 -c-1",
-    "build": "node scripts/build.js",
+    "start": "node tools/serve.js src 8080",
     "test": "npm run test:unit && npm run test:e2e",
-    "test:unit": "node --test tests/engine.test.js",
-    "test:e2e": "node --test --test-concurrency=1 tests/e2e.test.js"
+    "test:unit": "node --test tests/physics.test.js tests/anim.test.js tests/game.test.js",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e.test.js",
+    "validate:shots": "node tools/shot-sheets.js"
   },
-  "devDependencies": {
-    "playwright": "^1.50.0"
-  },
-  "engines": { "node": ">=18" }
+  "devDependencies": { "playwright": "^1.50.0" },
+  "engines": { "node": ">=20" }
 }
