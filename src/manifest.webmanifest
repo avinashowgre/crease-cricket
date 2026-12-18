@@ -1,0 +1,11 @@
+{
+  "name": "Crease — Cricket Batting",
+  "short_name": "Crease",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0b2a1a",
+  "theme_color": "#0b2a1a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
