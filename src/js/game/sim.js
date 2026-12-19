@@ -135,6 +135,8 @@ export class GameSim {
   setAim(dir) { this.input.aim = dir; }
   setFoot(f) { this.input.foot = f; }
   setPower(on) { this.input.power = !!on; }
+  /** Shot direction for Stroke/Slog: -1 leg, 0 straight, +1 off (batter terms), null = play with the line. */
+  setShotDir(d) { this.input.shotDir = d == null ? null : Math.sign(d); }
   /** type: 'stroke' | 'slog' (auto selection) or 'attack' | 'loft' | 'defend' | 'sweep' | 'leave'. Returns shot id or null. */
   playShot(type) {
     if (this.phase !== 'live' || !this.ball || this.ballState.hit || this.ballState.passed) return null;
@@ -142,7 +144,7 @@ export class GameSim {
     if (st.ctrl.busy) return null;
     const read = this._read();
     const auto = type === 'stroke' || type === 'slog';
-    const intent = auto ? { type, dir: null, foot: null, power: type === 'slog', fine: false } : { type, dir: this.input.aim, foot: this.input.foot, power: this.input.power, fine: false };
+    const intent = auto ? { type, dir: this.input.shotDir ?? null, foot: null, power: type === 'slog', fine: false } : { type, dir: this.input.aim, foot: this.input.foot, power: this.input.power, fine: false };
     const id = st.ctrl.commit(this.t, intent, read);
     if (id) { this.shot = { id, t: this.t, type, power: this.input.power }; this.emit('shot', { id, name: SHOTS[id].name }); this._lastAimUpdate = this.t; }
     return id;

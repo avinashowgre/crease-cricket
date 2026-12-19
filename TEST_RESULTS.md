@@ -4,9 +4,9 @@
 
 | Suite | Tests | Passed | Failed | Time |
 |---|---|---|---|---|
-| Unit / integration (`npm run test:unit`) | 72 | 72 | 0 | 13 s |
+| Unit / integration (`npm run test:unit`) | 74 | 74 | 0 | 14 s |
 | End-to-end browser (`npm run test:e2e`) | 14 | 14 | 0 | 232 s |
-| **Total** | **86** | **86** | **0** | |
+| **Total** | **88** | **88** | **0** | |
 
 ## Unit and integration (`tests/physics.test.js`, `tests/anim.test.js`, `tests/game.test.js`)
 
@@ -35,6 +35,7 @@
 
 | BUG-1 | Running: batters start at opposite ends, cross mid-pitch, swap ends after each run, never overlap, run on opposite sides |
 | BUG-2 | Shuffle: holding a direction moves the batter across the crease by side-steps, with no foot sliding |
+| DIR × 2 | Right- and left-handed: LEG sends the ball to the leg side, OFF to the off side, STRAIGHT within 10° of straight |
 
 ## End to end (`tests/e2e.test.js`, Playwright, real Chrome)
 
@@ -78,6 +79,7 @@ Screenshots from these runs are written to `tests/screenshots/`. Per-shot front,
 | 19 | High | Both batters ended up at the same end when running (user report) | Player screenshots → BUG-1 | Positions derived from runs completed, so they cross and swap ends |
 | 20 | Medium | The batter couldn't be moved across the crease (user report) | Player feedback → BUG-2 | ◀ ▶ shuffle with planted side-steps; the shot aims from the new position |
 | 21 | Medium | The pitch point was hard to see (user report) | Player feedback | Yellow pitch mark that stays until the next ball; minimum on-screen ball size |
+| 22 | High | Left-handed batters' chosen direction was mirrored twice (leg ↔ off) | Direction measurement | Direction kept in batter terms |
 | 18 | Low | Results shown by a timer that could be starved under load | E2E-6 | Shown immediately with a CSS fade-in |
 
 ## Not covered by automation

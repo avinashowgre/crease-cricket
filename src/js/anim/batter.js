@@ -93,7 +93,8 @@ export class BatterController {
   commit(now, intent, read) {
     if (this.state === 'shot' || this.state === 'recover') return null;
     const m = this.lefty ? -1 : 1;
-    const intentR = { ...intent, dir: intent.dir == null ? null : intent.dir * m };
+    // dir is already in batter terms (+1 = off side): the right-handed frame is the batter's frame, so no mirroring.
+    const intentR = { ...intent };
     const readR = { ...read, x: read.x * m - this.offset };
     const id = selectShot(intentR, readR);
     const shot = SHOTS[id];

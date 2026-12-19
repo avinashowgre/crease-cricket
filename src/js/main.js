@@ -131,6 +131,7 @@ async function startMatch(cfg, savedMatch = null) {
     setLoad('Preparing animations…', 0.6); await nextFrame();
     app.view = new GameView($('#gl'), sim, { quality: qualityKey(), time: cfg.time, camera: settings.camera, reducedMotion: settings.reduced, preserve: !!window.__testMode });
     app.view.onReplayEnd = () => { app.replaying = false; };
+    sim.setShotDir(app.shotDir);
     setLoad('Ready', 1); await nextFrame();
     app.paused = false; app.acc = 0; app.last = performance.now();
     if (!app.running) { app.running = true; requestAnimationFrame(loop); }
@@ -187,8 +188,17 @@ function screenAim() {
 }
 
 // ------------------------------------------------------------- controls
+// Shot direction for Stroke/Slog (sticky): null = AUTO (with the line), -1 leg, 0 straight, +1 off.
+app.shotDir = null;
+function setShotDir(d) {
+  app.shotDir = d;
+  $$('.dir').forEach((b) => { const on = (b.dataset.dir === 'auto' ? null : Number(b.dataset.dir)) === d; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  if (app.sim) app.sim.setShotDir(d);
+}
+$$('.dir').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); audio.unlock(); setShotDir(b.dataset.dir === 'auto' ? null : Number(b.dataset.dir)); }));
+input.on('dirAuto', () => setShotDir(null)); input.on('dirLeg', () => setShotDir(-1)); input.on('dirStraight', () => setShotDir(0)); input.on('dirOff', () => setShotDir(1));
 const shotActs = ['stroke', 'slog', 'attack', 'loft', 'defend', 'sweep', 'leave'];
-for (const a of shotActs) input.on(a, (e) => { if (!app.sim || app.paused) return; audio.unlock(); app.sim.setAim(screenAim()); app.sim.setFoot(input.foot()); app.sim.setPower(input.isHeld('power')); const id = app.sim.playShot(a); app.lastInputLatency = e && e.time ? performance.now() - e.time : 0; if (id) app.lastShot = id; });
+for (const a of shotActs) input.on(a, (e) => { if (!app.sim || app.paused) return; audio.unlock(); app.sim.setShotDir(app.shotDir); app.sim.setAim(screenAim()); app.sim.setFoot(input.foot()); app.sim.setPower(input.isHeld('power')); const id = app.sim.playShot(a); app.lastInputLatency = e && e.time ? performance.now() - e.time : 0; if (id) app.lastShot = id; });
 input.on('run', () => { if (app.sim && !app.paused) app.sim.callRun(); });
 input.on('back', () => { if (app.sim && !app.paused) app.sim.callBack(); });
 input.on('pause', () => { if (!app.sim) return; if (app.paused) resume(); else pause(); });
@@ -374,6 +384,13 @@ function drawRadar() {
   for (const f of sim.fielders) { const [a, b] = P(f.x, f.z); x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); }
   x.fillStyle = '#fff'; { const [a, b] = P(sim.keeper.x, sim.keeper.z); x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); }
   x.fillStyle = '#e2483d'; { const [a, b] = P(0, 0); x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); }
+  if (app.shotDir != null && settings.controls !== 'advanced') {
+    const ang = { '-1': -50, 0: 0, 1: 50 }[app.shotDir] * Math.PI / 180;
+    const [bx, by] = P(0, -1.2);
+    const tip = (a, r) => P(Math.sin(a) * r * sim.m, -1.2 - Math.cos(a) * r);
+    const [ax, ay] = tip(ang - 0.35, 50), [cx, cy] = tip(ang + 0.35, 50);
+    x.fillStyle = 'rgba(255,207,63,.35)'; x.beginPath(); x.moveTo(bx, by); x.lineTo(ax, ay); x.lineTo(cx, cy); x.closePath(); x.fill();
+  }
   if (sim.ball && sim.phase !== 'between') { x.fillStyle = '#ff4d4d'; const [a, b] = P(sim.ball.x, sim.ball.z); x.beginPath(); x.arc(a, b, 3.5, 0, 7); x.fill(); }
 }
 
@@ -397,7 +414,7 @@ for (const k of ['Master', 'Effects', 'Crowd', 'Music']) bindSetting('#oVol' + k
 bindSetting('#oReduced', 'reduced', Boolean, () => { if (app.view) app.view.opts.reducedMotion = settings.reduced; });
 bindSetting('#oReplays', 'replays', Boolean);
 $('#bSettingsBack').addEventListener('click', () => show(app.settingsBack || 'menu'));
-const ACTION_LABEL = { stroke: 'Stroke (auto ground shot)', slog: 'Slog (auto big shot)', attack: 'Attack (advanced)', loft: 'Lofted shot (advanced)', defend: 'Defend', sweep: 'Sweep', leave: 'Leave', aimLeg: 'Move / aim ← (screen left)', aimOff: 'Move / aim → (screen right)', frontFoot: 'Front foot', backFoot: 'Back foot', power: 'Power (hold)', run: 'Run', back: 'Back / cancel run', pause: 'Pause', camera: 'Camera', replay: 'Replay' };
+const ACTION_LABEL = { dirAuto: 'Direction: auto', dirLeg: 'Direction: leg side', dirStraight: 'Direction: straight', dirOff: 'Direction: off side', stroke: 'Stroke (auto ground shot)', slog: 'Slog (auto big shot)', attack: 'Attack (advanced)', loft: 'Lofted shot (advanced)', defend: 'Defend', sweep: 'Sweep', leave: 'Leave', aimLeg: 'Move / aim ← (screen left)', aimOff: 'Move / aim → (screen right)', frontFoot: 'Front foot', backFoot: 'Back foot', power: 'Power (hold)', run: 'Run', back: 'Back / cancel run', pause: 'Pause', camera: 'Camera', replay: 'Replay' };
 function renderKeys() {
   $('#keys').innerHTML = ACTIONS.map((a) => `<div><span>${ACTION_LABEL[a]}</span><button data-key="${a}">${settings.keys[a].map(prettyKey).join(' / ')}</button></div>`).join('');
   $$('#keys [data-key]').forEach((b) => b.addEventListener('click', () => {
@@ -416,7 +433,7 @@ $('#bKeysReset').addEventListener('click', () => { settings.keys = JSON.parse(JS
 // --------------------------------------------------------------- tutorial
 const TUT = [
   ['The goal', '<p>You are the batter. Score runs without getting out. Read each delivery — its <b>length</b> (where it bounces), <b>line</b>, pace and movement — then pick a shot and time it.</p><p>The bat swings when you press. Contact happens about a quarter of a second later, so press as the ball approaches. Outcomes come from the real bat–ball collision: where it hits the bat, bat speed, face angle and timing.</p>'],
-  ['Stroke & Slog', '<p>Just time it — the batter picks the right shot for where the ball pitches and its line.</p><ul><li><kbd>J</kbd>/<kbd>Space</kbd>, left click or <b>STROKE</b> — ground shot: drives to full balls, cut or pull to short ones</li><li><kbd>K</kbd>, right click or <b>SLOG</b> — big shot in the air: lofted drives, pull/hook, slog-sweep to spin. More runs, but you can be caught</li><li>Hold <kbd>←</kbd> <kbd>→</kbd> or ◀ ▶ to shuffle across the crease before the ball arrives.</li></ul><p>Want to choose every shot yourself? Settings → Batting controls → Advanced.</p>'],
+  ['Stroke & Slog', '<p>Just time it — the batter picks the right shot for where the ball pitches and its line.</p><ul><li><kbd>J</kbd>/<kbd>Space</kbd>, left click or <b>STROKE</b> — ground shot: drives to full balls, cut or pull to short ones</li><li><kbd>K</kbd>, right click or <b>SLOG</b> — big shot in the air: lofted drives, pull/hook, slog-sweep to spin. More runs, but you can be caught</li><li>Choose where to hit with <b>AUTO · LEG · STRAIGHT · OFF</b> (or keys <kbd>1</kbd>–<kbd>4</kbd>). AUTO plays with the line of the ball. The radar shows your choice.</li><li>Hold <kbd>←</kbd> <kbd>→</kbd> or ◀ ▶ to shuffle across the crease before the ball arrives.</li></ul><p>Want to choose every shot yourself? Settings → Batting controls → Advanced.</p>'],
   ['Advanced shots', '<ul><li><kbd>U</kbd> or <b>HIT</b> — attacking ground shot in the direction you hold</li><li><kbd>I</kbd> or <b>LOFT</b> — lofted shot</li><li><kbd>L</kbd> or <b>BLOCK</b> — defence (soft hands, safe)</li><li><kbd>H</kbd> or <b>SWEEP</b> — sweep (reverse sweep when aiming off side)</li><li><kbd>N</kbd> or <b>LEAVE</b> — let it go (watch your stumps!)</li><li>Mouse: left click = stroke, right click = slog, middle = block</li></ul>'],
   ['Direction & footwork (advanced)', '<ul><li>Hold <kbd>←</kbd>/<kbd>→</kbd> (or ◀ ▶, or move the mouse) to aim towards that side of the screen. No direction = play with the line.</li><li>Hold <kbd>↑</kbd> for front foot, <kbd>↓</kbd> for back foot. Otherwise footwork follows the length.</li><li>Hold <kbd>Shift</kbd> or <b>PWR</b> for a power swing: more bat speed, less margin.</li></ul><p>Full balls suit drives; short balls suit the pull, hook and cut. The wrong shot for the length usually misses or edges.</p>'],
   ['Running & cameras', '<ul><li><kbd>R</kbd> or <b>RUN</b> to run (press again during a run to call another)</li><li><kbd>Q</kbd> or <b>BACK</b> to turn back if the throw is coming — fielders try to run you out.</li><li><kbd>C</kbd> changes camera, <kbd>V</kbd> replays the last ball in slow motion, <kbd>Esc</kbd>/<kbd>P</kbd> pauses.</li><li>Prefer not to run manually? Turn on <b>Auto running</b> when setting up a match.</li></ul>'],

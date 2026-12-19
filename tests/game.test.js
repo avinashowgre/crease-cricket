@@ -207,3 +207,25 @@ test.describe('Reported issues (regressions)', () => {
     bc.setMove(0);
   });
 });
+
+test.describe('Shot direction (simple controls)', () => {
+  for (const hand of ['R', 'L']) {
+    test(`DIR ${hand}-handed: LEG goes to the leg side, OFF to the off side, STRAIGHT down the ground`, () => {
+      const med = (dir) => {
+        const sim = new GameSim({ format: 'practice', difficulty: 'easy', seed: 7, bowlerKind: 'pace', practiceFocus: 'full', batterHand: hand });
+        sim.setShotDir(dir);
+        const angles = []; let n = 0, pressed = null;
+        while (n < 6) {
+          if (sim.phase === 'live' && sim.ball && !sim.ballState.hit && pressed !== sim.ballState.released) {
+            const a = predictAtZ(sim.ball, -1.88); if (a && a.t - sim.ball.t <= 0.26) { pressed = sim.ballState.released; sim.playShot('stroke'); }
+          }
+          sim.step(STEP_DT);
+          for (const e of sim.drainEvents()) { if (e.type === 'batHit' && !e.edge) angles.push(Math.atan2(e.v.x * (hand === 'L' ? -1 : 1), -e.v.z) * 180 / Math.PI); if (e.type === 'deadBall') n++; }
+        }
+        angles.sort((a, b) => a - b); return angles[Math.floor(angles.length / 2)];
+      };
+      const leg = med(-1), straight = med(0), off = med(1);
+      assert.ok(leg < -10, `LEG → ${leg?.toFixed(0)}°`); assert.ok(off > 10, `OFF → ${off?.toFixed(0)}°`); assert.ok(Math.abs(straight) < 10, `STRAIGHT → ${straight?.toFixed(0)}°`);
+    });
+  }
+});

@@ -526,6 +526,12 @@ export function selectShot(intent, read) {
   if (dir == null) dir = x > 0.24 ? 1 : x < -0.04 ? -1 : 0;
   switch (intent.type) {
     case 'stroke': {
+      if (intent.dir != null) {
+        // Chosen direction: the batter picks the right ground shot for it at this length.
+        const d = intent.dir;
+        if (foot === 'back') return d > 0 ? (x > 0.15 || L === 'short' || L === 'bouncer' ? 'squareCut' : 'lateCut') : d < 0 ? (read.y > 1.3 ? 'hook' : 'pull') : 'backDefence';
+        return d > 0 ? (x > 0.38 ? 'squareDrive' : x > 0.12 ? 'coverDrive' : 'offDrive') : d < 0 ? (x < 0.02 ? 'flick' : 'onDrive') : 'straightDrive';
+      }
       // Auto ground shot from length and line (direction comes from the line).
       if (L === 'yorker') return x > 0.25 ? 'offDrive' : x < -0.02 ? 'flick' : 'straightDrive';
       if (foot === 'back') {
@@ -540,6 +546,12 @@ export function selectShot(intent, read) {
       return L === 'good' ? 'straightDrive' : 'onDrive';
     }
     case 'slog': {
+      if (intent.dir != null) {
+        const d = intent.dir;
+        if (foot === 'back') return d > 0 ? 'squareCut' : (L === 'bouncer' || read.y > 1.25 ? 'hook' : 'pull');
+        if (d < 0) return read.spin && (L === 'full' || L === 'good') ? 'sweep' : 'loftedOnDrive';
+        return d > 0 ? 'loftedCoverDrive' : 'loftedDrive';
+      }
       // Auto big shot: in the air, through the line.
       if (read.spin && (L === 'full' || L === 'good') && x < 0.15) return 'sweep';
       if (foot === 'back') return L === 'bouncer' || read.y > 1.25 ? 'hook' : x > 0.3 ? 'squareCut' : 'pull';

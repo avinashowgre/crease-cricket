@@ -199,6 +199,8 @@ for (const vp of VIEWPORTS) {
     const L = await page.evaluate(() => {
       const r = (sel) => { const e = document.querySelector(sel); if (!e || e.classList.contains('hidden')) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
       const btns = [...document.querySelectorAll('#touch .tb')].filter((e) => e.offsetParent !== null).map((e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; });
+      const dirs = r('#touch .dirs');
+      if (dirs) btns.push(dirs);
       return { hud: r('.sb'), radar: r('#radar'), top: r('#topbar'), touch: r('#touch'), btns, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, W: innerWidth, H: innerHeight };
     });
     const inside = (b) => b.l >= -1 && b.t >= -1 && b.r <= L.W + 1 && b.b <= L.H + 1;
@@ -220,6 +222,9 @@ test('E2E-9 touch: tapping HIT plays a shot; RUN calls a run after contact; repl
   const { ctx, page, errors } = await open({ width: 844, height: 390 }, { touch: true, dpr: 2 });
   await startMode(page, 'practice', { '#sDiff': 'easy', '#sFocus': 'full', '#sBowler': 'pace' });
   await toPressPoint(page);
+  await page.tap('#touch .dir[data-dir="1"]');
+  assert.equal(await page.evaluate(() => window.__crease.shotDir), 1, 'OFF direction selected');
+  assert.ok(await page.isVisible('#touch .dir.on[data-dir="1"]'));
   await page.tap('#touch [data-act="stroke"]');
   assert.ok(await page.evaluate(() => !!window.__crease.sim.shot), 'STROKE button played an automatic shot');
   await page.evaluate(() => window.__crease.advance(0.5));

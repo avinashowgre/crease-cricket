@@ -1,9 +1,10 @@
 // Input: keyboard (remappable), mouse, touch and gamepad mapped to one action set.
-export const ACTIONS = ['stroke', 'slog', 'attack', 'loft', 'defend', 'sweep', 'leave', 'aimLeg', 'aimOff', 'frontFoot', 'backFoot', 'power', 'run', 'back', 'pause', 'camera', 'replay'];
+export const ACTIONS = ['stroke', 'slog', 'dirAuto', 'dirLeg', 'dirStraight', 'dirOff', 'attack', 'loft', 'defend', 'sweep', 'leave', 'aimLeg', 'aimOff', 'frontFoot', 'backFoot', 'power', 'run', 'back', 'pause', 'camera', 'replay'];
 export const DEFAULT_KEYS = {
   stroke: ['KeyJ', 'Space'], slog: ['KeyK'],
   attack: ['KeyU'], loft: ['KeyI'], defend: ['KeyL'], sweep: ['KeyH'], leave: ['KeyN'],
   aimLeg: ['ArrowLeft', 'KeyA'], aimOff: ['ArrowRight', 'KeyD'], frontFoot: ['ArrowUp', 'KeyW'], backFoot: ['ArrowDown', 'KeyS'],
+  dirAuto: ['Digit1'], dirLeg: ['Digit2'], dirStraight: ['Digit3'], dirOff: ['Digit4'],
   power: ['ShiftLeft', 'ShiftRight'], run: ['KeyR', 'KeyE'], back: ['KeyQ'], pause: ['Escape', 'KeyP'], camera: ['KeyC'], replay: ['KeyV'],
 };
 
