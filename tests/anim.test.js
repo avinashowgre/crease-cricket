@@ -97,5 +97,16 @@ test.describe('Batting animations (right- and left-handed)', () => {
     assert.equal(selectShot({ type: 'loft', dir: 1 }, r('full', 0.3)), 'loftedCoverDrive');
     assert.equal(selectShot({ type: 'leave' }, r('good', 0.5)), 'leave');
     assert.equal(selectShot({ type: 'attack', dir: 0, foot: 'back' }, r('full', 0)), 'pull', 'footwork override');
+    // Automatic Stroke / Slog: shot chosen from length and line only
+    assert.equal(selectShot({ type: 'stroke' }, r('full', 0.3)), 'coverDrive');
+    assert.equal(selectShot({ type: 'stroke' }, r('full', 0.02)), 'onDrive');
+    assert.equal(selectShot({ type: 'stroke' }, r('good', 0.02)), 'straightDrive');
+    assert.equal(selectShot({ type: 'stroke' }, r('full', -0.1)), 'flick');
+    assert.equal(selectShot({ type: 'stroke' }, r('short', 0.4, 0.8)), 'squareCut');
+    assert.equal(selectShot({ type: 'stroke' }, r('short', 0.0, 0.9)), 'pull');
+    assert.equal(selectShot({ type: 'slog' }, r('full', 0.05)), 'loftedDrive');
+    assert.equal(selectShot({ type: 'slog' }, r('full', 0.3)), 'loftedCoverDrive');
+    assert.equal(selectShot({ type: 'slog' }, r('bouncer', 0, 1.4)), 'hook');
+    assert.equal(selectShot({ type: 'slog' }, { ...r('good', 0.0), spin: true }), 'sweep');
   });
 });

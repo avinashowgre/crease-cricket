@@ -16,13 +16,14 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* private mode */ } },
   del(k) { try { localStorage.removeItem(k); } catch (_) { /* */ } },
 };
-const DEFAULT_SETTINGS = { quality: 'auto', camera: 'broadcast', scale: 100, touch: 'auto', volMaster: 80, volEffects: 90, volCrowd: 70, volMusic: 40, reduced: false, replays: true, keys: DEFAULT_KEYS };
+const DEFAULT_SETTINGS = { controls: 'simple', quality: 'auto', camera: 'broadcast', scale: 100, touch: 'auto', volMaster: 80, volEffects: 90, volCrowd: 70, volMusic: 40, reduced: false, replays: true, keys: DEFAULT_KEYS };
 const settings = sanitizeSettings(store.get('crease3d.settings', {}));
 function sanitizeSettings(s) {
   const o = { ...DEFAULT_SETTINGS, ...(s && typeof s === 'object' ? s : {}) };
   if (!['auto', 'low', 'medium', 'high'].includes(o.quality)) o.quality = 'auto';
   if (!['broadcast', 'batter', 'bowler', 'side'].includes(o.camera)) o.camera = 'broadcast';
   if (!['auto', 'on', 'off'].includes(o.touch)) o.touch = 'auto';
+  if (!['simple', 'advanced'].includes(o.controls)) o.controls = 'simple';
   for (const k of ['scale', 'volMaster', 'volEffects', 'volCrowd', 'volMusic']) { o[k] = Number(o[k]); if (!Number.isFinite(o[k])) o[k] = DEFAULT_SETTINGS[k]; }
   o.scale = Math.min(140, Math.max(80, o.scale));
   const keys = {};
@@ -66,7 +67,7 @@ function show(id, back) {
   if (id === 'menu') $('#bContinue').classList.toggle('hidden', !store.get('crease3d.save', null));
 }
 function useTouch() { return settings.touch === 'on' || (settings.touch === 'auto' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window)); }
-function applyUiScale() { document.documentElement.style.setProperty('--ui', settings.scale / 100); }
+function applyUiScale() { document.documentElement.style.setProperty('--ui', settings.scale / 100); document.body.classList.toggle('simple', settings.controls !== 'advanced'); document.body.classList.toggle('advanced', settings.controls === 'advanced'); }
 applyUiScale();
 
 // ------------------------------------------------------------------ menus
@@ -186,7 +187,7 @@ function screenAim() {
 }
 
 // ------------------------------------------------------------- controls
-const shotActs = ['attack', 'loft', 'defend', 'sweep', 'leave'];
+const shotActs = ['stroke', 'slog', 'attack', 'loft', 'defend', 'sweep', 'leave'];
 for (const a of shotActs) input.on(a, (e) => { if (!app.sim || app.paused) return; audio.unlock(); app.sim.setAim(screenAim()); app.sim.setFoot(input.foot()); app.sim.setPower(input.isHeld('power')); const id = app.sim.playShot(a); app.lastInputLatency = e && e.time ? performance.now() - e.time : 0; if (id) app.lastShot = id; });
 input.on('run', () => { if (app.sim && !app.paused) app.sim.callRun(); });
 input.on('back', () => { if (app.sim && !app.paused) app.sim.callBack(); });
@@ -379,6 +380,7 @@ function drawRadar() {
 // --------------------------------------------------------------- settings
 function openSettings(back) {
   app.settingsBack = back;
+  $('#oControls').value = settings.controls;
   $('#oQuality').value = settings.quality; $('#oCamera').value = settings.camera; $('#oScale').value = settings.scale; $('#oTouch').value = settings.touch;
   $('#oVolMaster').value = settings.volMaster; $('#oVolEffects').value = settings.volEffects; $('#oVolCrowd').value = settings.volCrowd; $('#oVolMusic').value = settings.volMusic;
   $('#oReduced').checked = settings.reduced; $('#oReplays').checked = settings.replays;
@@ -390,11 +392,12 @@ bindSetting('#oQuality', 'quality', String, () => banner('Graphics quality appli
 bindSetting('#oCamera', 'camera', String, () => app.view && app.view.setCameraMode(settings.camera));
 bindSetting('#oScale', 'scale', Number, applyUiScale);
 bindSetting('#oTouch', 'touch', String);
+bindSetting('#oControls', 'controls', String, applyUiScale);
 for (const k of ['Master', 'Effects', 'Crowd', 'Music']) bindSetting('#oVol' + k, 'vol' + k, Number);
 bindSetting('#oReduced', 'reduced', Boolean, () => { if (app.view) app.view.opts.reducedMotion = settings.reduced; });
 bindSetting('#oReplays', 'replays', Boolean);
 $('#bSettingsBack').addEventListener('click', () => show(app.settingsBack || 'menu'));
-const ACTION_LABEL = { attack: 'Attack (ground)', loft: 'Lofted shot', defend: 'Defend', sweep: 'Sweep', leave: 'Leave', aimLeg: 'Aim ← (screen left)', aimOff: 'Aim → (screen right)', frontFoot: 'Front foot', backFoot: 'Back foot', power: 'Power (hold)', run: 'Run', back: 'Back / cancel run', pause: 'Pause', camera: 'Camera', replay: 'Replay' };
+const ACTION_LABEL = { stroke: 'Stroke (auto ground shot)', slog: 'Slog (auto big shot)', attack: 'Attack (advanced)', loft: 'Lofted shot (advanced)', defend: 'Defend', sweep: 'Sweep', leave: 'Leave', aimLeg: 'Move / aim ← (screen left)', aimOff: 'Move / aim → (screen right)', frontFoot: 'Front foot', backFoot: 'Back foot', power: 'Power (hold)', run: 'Run', back: 'Back / cancel run', pause: 'Pause', camera: 'Camera', replay: 'Replay' };
 function renderKeys() {
   $('#keys').innerHTML = ACTIONS.map((a) => `<div><span>${ACTION_LABEL[a]}</span><button data-key="${a}">${settings.keys[a].map(prettyKey).join(' / ')}</button></div>`).join('');
   $$('#keys [data-key]').forEach((b) => b.addEventListener('click', () => {
@@ -413,8 +416,9 @@ $('#bKeysReset').addEventListener('click', () => { settings.keys = JSON.parse(JS
 // --------------------------------------------------------------- tutorial
 const TUT = [
   ['The goal', '<p>You are the batter. Score runs without getting out. Read each delivery — its <b>length</b> (where it bounces), <b>line</b>, pace and movement — then pick a shot and time it.</p><p>The bat swings when you press. Contact happens about a quarter of a second later, so press as the ball approaches. Outcomes come from the real bat–ball collision: where it hits the bat, bat speed, face angle and timing.</p>'],
-  ['Shots', '<ul><li><kbd>J</kbd>/<kbd>Space</kbd> or <b>HIT</b> — attacking ground shot (drives, cut, pull, flick…)</li><li><kbd>K</kbd> or <b>LOFT</b> — in the air: big runs, but you can be caught</li><li><kbd>L</kbd> or <b>BLOCK</b> — defence (soft hands, safe)</li><li><kbd>H</kbd> or <b>SWEEP</b> — sweep (reverse sweep when aiming off side)</li><li><kbd>N</kbd> or <b>LEAVE</b> — let it go (watch your stumps!)</li><li>Mouse: left click = hit, right click = loft, middle = block</li></ul>'],
-  ['Direction & footwork', '<ul><li>Hold <kbd>←</kbd>/<kbd>→</kbd> (or ◀ ▶, or move the mouse) to aim towards that side of the screen. No direction = play with the line.</li><li>Hold <kbd>↑</kbd> for front foot, <kbd>↓</kbd> for back foot. Otherwise footwork follows the length.</li><li>Hold <kbd>Shift</kbd> or <b>PWR</b> for a power swing: more bat speed, less margin.</li></ul><p>Full balls suit drives; short balls suit the pull, hook and cut. The wrong shot for the length usually misses or edges.</p>'],
+  ['Stroke & Slog', '<p>Just time it — the batter picks the right shot for where the ball pitches and its line.</p><ul><li><kbd>J</kbd>/<kbd>Space</kbd>, left click or <b>STROKE</b> — ground shot: drives to full balls, cut or pull to short ones</li><li><kbd>K</kbd>, right click or <b>SLOG</b> — big shot in the air: lofted drives, pull/hook, slog-sweep to spin. More runs, but you can be caught</li><li>Hold <kbd>←</kbd> <kbd>→</kbd> or ◀ ▶ to shuffle across the crease before the ball arrives.</li></ul><p>Want to choose every shot yourself? Settings → Batting controls → Advanced.</p>'],
+  ['Advanced shots', '<ul><li><kbd>U</kbd> or <b>HIT</b> — attacking ground shot in the direction you hold</li><li><kbd>I</kbd> or <b>LOFT</b> — lofted shot</li><li><kbd>L</kbd> or <b>BLOCK</b> — defence (soft hands, safe)</li><li><kbd>H</kbd> or <b>SWEEP</b> — sweep (reverse sweep when aiming off side)</li><li><kbd>N</kbd> or <b>LEAVE</b> — let it go (watch your stumps!)</li><li>Mouse: left click = stroke, right click = slog, middle = block</li></ul>'],
+  ['Direction & footwork (advanced)', '<ul><li>Hold <kbd>←</kbd>/<kbd>→</kbd> (or ◀ ▶, or move the mouse) to aim towards that side of the screen. No direction = play with the line.</li><li>Hold <kbd>↑</kbd> for front foot, <kbd>↓</kbd> for back foot. Otherwise footwork follows the length.</li><li>Hold <kbd>Shift</kbd> or <b>PWR</b> for a power swing: more bat speed, less margin.</li></ul><p>Full balls suit drives; short balls suit the pull, hook and cut. The wrong shot for the length usually misses or edges.</p>'],
   ['Running & cameras', '<ul><li><kbd>R</kbd> or <b>RUN</b> to run (press again during a run to call another)</li><li><kbd>Q</kbd> or <b>BACK</b> to turn back if the throw is coming — fielders try to run you out.</li><li><kbd>C</kbd> changes camera, <kbd>V</kbd> replays the last ball in slow motion, <kbd>Esc</kbd>/<kbd>P</kbd> pauses.</li><li>Prefer not to run manually? Turn on <b>Auto running</b> when setting up a match.</li></ul>'],
   ['Rules covered', '<p>Wides, no-balls (with free hits), byes and leg byes; bowled, caught, LBW, run out and stumped; strike rotation, overs, innings, targets and results. In matches the computer team’s innings is simulated so you can bat first or chase.</p>'],
 ];

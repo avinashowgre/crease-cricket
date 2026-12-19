@@ -80,3 +80,9 @@ h2 { margin: 0 0 4px; } h3 { margin: 8px 0 0; font-size: 15px; color: var(--dim)
 
 #results.fadein { animation: fadein .5s ease 1.6s both; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+
+/* Simple controls (default): STROKE + SLOG with automatic shot choice */
+body.simple .adv-only, body.advanced .simple-only { display: none !important; }
+.shots.simple-only { grid-template-columns: auto auto; grid-template-rows: auto; align-items: end; }
+.shots.simple-only .big { grid-column: 2; grid-row: 1; width: calc(96px * var(--ui)); height: calc(96px * var(--ui)); font-size: 16px; }
+.tb.slog { width: calc(72px * var(--ui)); height: calc(72px * var(--ui)); font-size: 14px; background: rgba(31,111,235,.7); }

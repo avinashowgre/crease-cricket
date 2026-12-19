@@ -41,14 +41,18 @@
   <section id="touch" class="hidden">
     <div class="tleft">
       <div class="dpad">
-        <button class="tb small" data-act="frontFoot" aria-label="Front foot">▲</button>
-        <div class="row"><button class="tb small" data-act="aimScreenLeft" aria-label="Aim left">◀</button><button class="tb small" data-act="power" aria-label="Power">PWR</button><button class="tb small" data-act="aimScreenRight" aria-label="Aim right">▶</button></div>
-        <button class="tb small" data-act="backFoot" aria-label="Back foot">▼</button>
+        <button class="tb small adv-only" data-act="frontFoot" aria-label="Front foot">▲</button>
+        <div class="row"><button class="tb small" data-act="aimScreenLeft" aria-label="Move left">◀</button><button class="tb small adv-only" data-act="power" aria-label="Power">PWR</button><button class="tb small" data-act="aimScreenRight" aria-label="Move right">▶</button></div>
+        <button class="tb small adv-only" data-act="backFoot" aria-label="Back foot">▼</button>
       </div>
     </div>
     <div class="tright">
       <div class="runrow"><button class="tb run" data-act="run">RUN</button><button class="tb run back" data-act="back">BACK</button></div>
-      <div class="shots">
+      <div class="shots simple-only">
+        <button class="tb slog" data-act="slog">SLOG</button>
+        <button class="tb big" data-act="stroke">STROKE</button>
+      </div>
+      <div class="shots adv-only">
         <button class="tb" data-act="leave">LEAVE</button>
         <button class="tb" data-act="sweep">SWEEP</button>
         <button class="tb" data-act="defend">BLOCK</button>
@@ -124,6 +128,7 @@
         <label>Graphics<select id="oQuality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
         <label>Default camera<select id="oCamera"><option value="broadcast">Broadcast</option><option value="batter">Behind batter</option><option value="bowler">Behind bowler</option><option value="side">Side-on</option></select></label>
         <label>UI scale<input id="oScale" type="range" min="80" max="140" value="100"></label>
+        <label>Batting controls<select id="oControls"><option value="simple">Simple: Stroke / Slog (auto shots)</option><option value="advanced">Advanced: choose every shot</option></select></label>
         <label>Touch controls<select id="oTouch"><option value="auto">Auto</option><option value="on">Always</option><option value="off">Off</option></select></label>
         <label>Master volume<input id="oVolMaster" type="range" min="0" max="100" value="80"></label>
         <label>Effects<input id="oVolEffects" type="range" min="0" max="100" value="90"></label>

@@ -1,7 +1,8 @@
 // Input: keyboard (remappable), mouse, touch and gamepad mapped to one action set.
-export const ACTIONS = ['attack', 'loft', 'defend', 'sweep', 'leave', 'aimLeg', 'aimOff', 'frontFoot', 'backFoot', 'power', 'run', 'back', 'pause', 'camera', 'replay'];
+export const ACTIONS = ['stroke', 'slog', 'attack', 'loft', 'defend', 'sweep', 'leave', 'aimLeg', 'aimOff', 'frontFoot', 'backFoot', 'power', 'run', 'back', 'pause', 'camera', 'replay'];
 export const DEFAULT_KEYS = {
-  attack: ['KeyJ', 'Space'], loft: ['KeyK'], defend: ['KeyL'], sweep: ['KeyH'], leave: ['KeyN'],
+  stroke: ['KeyJ', 'Space'], slog: ['KeyK'],
+  attack: ['KeyU'], loft: ['KeyI'], defend: ['KeyL'], sweep: ['KeyH'], leave: ['KeyN'],
   aimLeg: ['ArrowLeft', 'KeyA'], aimOff: ['ArrowRight', 'KeyD'], frontFoot: ['ArrowUp', 'KeyW'], backFoot: ['ArrowDown', 'KeyS'],
   power: ['ShiftLeft', 'ShiftRight'], run: ['KeyR', 'KeyE'], back: ['KeyQ'], pause: ['Escape', 'KeyP'], camera: ['KeyC'], replay: ['KeyV'],
 };
@@ -57,8 +58,8 @@ export class Input {
     });
     el.addEventListener('pointerleave', () => { this.mouseAim = null; });
     el.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse') { e.preventDefault(); this.fire(e.button === 2 ? 'loft' : e.button === 1 ? 'defend' : 'attack', { source: 'mouse', time: performance.now() }); }
-      else { e.preventDefault(); this.fire('attack', { source: 'touch', time: performance.now() }); }
+      if (e.pointerType === 'mouse') { e.preventDefault(); this.fire(e.button === 2 ? 'slog' : e.button === 1 ? 'defend' : 'stroke', { source: 'mouse', time: performance.now() }); }
+      else { e.preventDefault(); this.fire('stroke', { source: 'touch', time: performance.now() }); }
     });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -67,7 +68,7 @@ export class Input {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const gp = pads && [...pads].find((p) => p && p.connected);
     if (!gp) return;
-    const map = { 0: 'attack', 1: 'defend', 2: 'loft', 3: 'sweep', 4: 'back', 5: 'run', 9: 'pause', 7: 'power' };
+    const map = { 0: 'stroke', 1: 'defend', 2: 'slog', 3: 'sweep', 4: 'back', 5: 'run', 9: 'pause', 7: 'power' };
     this._gpPrev ||= {};
     for (const [i, a] of Object.entries(map)) {
       const p = gp.buttons[i] && gp.buttons[i].pressed;

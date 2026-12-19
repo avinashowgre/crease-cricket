@@ -65,7 +65,7 @@ test('E2E-1 boots to the menu with no console errors or failed requests', async 
 test('E2E-2 every menu button works (tutorial, settings, stats, setup, back)', async () => {
   const { ctx, page, errors } = await open();
   await page.click('#menu [data-go="tutorial"]'); assert.ok(await page.isVisible('#tutorial'));
-  for (let i = 0; i < 4; i++) await page.click('#bTutNext');
+  for (let i = 0; i < 5; i++) await page.click('#bTutNext');
   assert.equal(await page.textContent('#bTutNext'), 'Done');
   await page.click('#bTutPrev'); await page.click('#bTutClose'); assert.ok(await page.isVisible('#menu'));
   await page.click('#menu [data-go="settings"]'); assert.ok(await page.isVisible('#settings')); await page.click('#bSettingsBack');
@@ -85,11 +85,11 @@ test('E2E-3 settings persist across reloads; key remapping changes the controls'
   await page.selectOption('#oQuality', 'low'); await page.selectOption('#oCamera', 'batter');
   await page.$eval('#oScale', (e) => { e.value = 120; e.dispatchEvent(new Event('input')); });
   await page.$eval('#oVolCrowd', (e) => { e.value = 10; e.dispatchEvent(new Event('input')); });
-  await page.click('#keys [data-key="attack"]'); await page.keyboard.press('KeyX');
-  assert.match(await page.textContent('#keys [data-key="attack"]'), /X/);
+  await page.click('#keys [data-key="stroke"]'); await page.keyboard.press('KeyX');
+  assert.match(await page.textContent('#keys [data-key="stroke"]'), /X/);
   await page.reload(); await page.waitForSelector('#menu:not(.hidden)');
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('crease3d.settings')));
-  assert.equal(s.quality, 'low'); assert.equal(s.camera, 'batter'); assert.equal(s.scale, 120); assert.equal(s.volCrowd, 10); assert.deepEqual(s.keys.attack, ['KeyX']);
+  assert.equal(s.quality, 'low'); assert.equal(s.camera, 'batter'); assert.equal(s.scale, 120); assert.equal(s.volCrowd, 10); assert.deepEqual(s.keys.stroke, ['KeyX']);
   // The remapped key plays a shot.
   await startMode(page, 'practice', { '#sDiff': 'easy', '#sFocus': 'full' });
   await toPressPoint(page);
@@ -198,7 +198,7 @@ for (const vp of VIEWPORTS) {
     await page.screenshot({ path: `${SHOTS}/play-${vp.name}.png` });
     const L = await page.evaluate(() => {
       const r = (sel) => { const e = document.querySelector(sel); if (!e || e.classList.contains('hidden')) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
-      const btns = [...document.querySelectorAll('#touch .tb')].map((e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; });
+      const btns = [...document.querySelectorAll('#touch .tb')].filter((e) => e.offsetParent !== null).map((e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; });
       return { hud: r('.sb'), radar: r('#radar'), top: r('#topbar'), touch: r('#touch'), btns, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, W: innerWidth, H: innerHeight };
     });
     const inside = (b) => b.l >= -1 && b.t >= -1 && b.r <= L.W + 1 && b.b <= L.H + 1;
@@ -220,8 +220,8 @@ test('E2E-9 touch: tapping HIT plays a shot; RUN calls a run after contact; repl
   const { ctx, page, errors } = await open({ width: 844, height: 390 }, { touch: true, dpr: 2 });
   await startMode(page, 'practice', { '#sDiff': 'easy', '#sFocus': 'full', '#sBowler': 'pace' });
   await toPressPoint(page);
-  await page.tap('#touch [data-act="attack"]');
-  assert.ok(await page.evaluate(() => !!window.__crease.sim.shot), 'HIT button played a shot');
+  await page.tap('#touch [data-act="stroke"]');
+  assert.ok(await page.evaluate(() => !!window.__crease.sim.shot), 'STROKE button played an automatic shot');
   await page.evaluate(() => window.__crease.advance(0.5));
   const hit = await page.evaluate(() => !!(window.__crease.sim.ballState && window.__crease.sim.ballState.hit));
   if (hit) {

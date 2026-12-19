@@ -135,13 +135,15 @@ export class GameSim {
   setAim(dir) { this.input.aim = dir; }
   setFoot(f) { this.input.foot = f; }
   setPower(on) { this.input.power = !!on; }
-  /** type: 'attack' | 'loft' | 'defend' | 'sweep' | 'leave'. Returns shot id or null. */
+  /** type: 'stroke' | 'slog' (auto selection) or 'attack' | 'loft' | 'defend' | 'sweep' | 'leave'. Returns shot id or null. */
   playShot(type) {
     if (this.phase !== 'live' || !this.ball || this.ballState.hit || this.ballState.passed) return null;
     const st = this.striker;
     if (st.ctrl.busy) return null;
     const read = this._read();
-    const id = st.ctrl.commit(this.t, { type, dir: this.input.aim, foot: this.input.foot, power: this.input.power, fine: false }, read);
+    const auto = type === 'stroke' || type === 'slog';
+    const intent = auto ? { type, dir: null, foot: null, power: type === 'slog', fine: false } : { type, dir: this.input.aim, foot: this.input.foot, power: this.input.power, fine: false };
+    const id = st.ctrl.commit(this.t, intent, read);
     if (id) { this.shot = { id, t: this.t, type, power: this.input.power }; this.emit('shot', { id, name: SHOTS[id].name }); this._lastAimUpdate = this.t; }
     return id;
   }
@@ -179,7 +181,7 @@ export class GameSim {
     const err = this.diff.aimError;
     const ex = (this.rng() - 0.5) * 2 * err, ey = (this.rng() - 0.5) * 2 * err;
     return {
-      length, x: atCrease.x, y: atCrease.y,
+      length, x: atCrease.x, y: atCrease.y, spin: this.bowlerKind === 'spin',
       aimAt: (z) => { const p = predictAtZ(this.ball, z, 3, { ignoreSeam: this.ball.bounces === 0, ignoreSpin: this.ball.bounces === 0 }); return p ? { x: p.x + ex, y: p.y + ey } : null; },
     };
   }

@@ -32,8 +32,10 @@ ES modules need an HTTP server, so opening `index.html` directly from disk will 
 
 | Action | Keyboard (remappable) | Mouse | Touch | Gamepad |
 |---|---|---|---|---|
-| Attacking ground shot | `J` / `Space` | Left click | **HIT** | A |
-| Lofted shot | `K` | Right click | **LOFT** | X |
+| **Stroke** (automatic ground shot) | `J` / `Space` | Left click | **STROKE** | A |
+| **Slog** (automatic big shot in the air) | `K` | Right click | **SLOG** | X |
+| Attacking ground shot *(advanced mode)* | `U` | — | **HIT** | — |
+| Lofted shot *(advanced mode)* | `I` | — | **LOFT** | — |
 | Defensive block | `L` | Middle click | **BLOCK** | B |
 | Sweep (reverse when aiming off side) | `H` | — | **SWEEP** | Y |
 | Leave | `N` | — | **LEAVE** | — |
@@ -44,7 +46,7 @@ ES modules need an HTTP server, so opening `index.html` directly from disk will 
 | Turn back (cancel run) | `Q` | — | **BACK** | LB |
 | Camera / replay / pause | `C` / `V` / `Esc` `P` | Buttons | Buttons | Start = pause |
 
-Pressing a shot starts the swing. The bat reaches the contact point 0.26 s later, so you time the press as the ball approaches. Shot selection combines your intent (button, direction, footwork) with what the batter can read of the delivery (length, line, height). The bat then aims at where the ball will cross the batter's hitting zone, so wrong shot choices and bad timing produce misses, edges and mistimed shots. An in-game tutorial is under **How to play**.
+**Simple controls (default):** press STROKE or SLOG and the batter chooses the shot from where the ball pitches and its line: drives and flicks to full balls, cut or pull to short ones, back-foot shots to good-length balls that get up, and a slog-sweep to spin. Measured over 40 balls with human-like timing, Slog scored about twice as fast as Stroke but lost more than twice as many wickets. Settings → Batting controls → Advanced restores the full shot buttons, direction, footwork and power. Pressing a shot starts the swing. The bat reaches the contact point 0.26 s later, so you time the press as the ball approaches. Shot selection combines your intent (button, direction, footwork) with what the batter can read of the delivery (length, line, height). The bat then aims at where the ball will cross the batter's hitting zone, so wrong shot choices and bad timing produce misses, edges and mistimed shots. An in-game tutorial is under **How to play**.
 
 ## What's in the game
 

@@ -525,6 +525,28 @@ export function selectShot(intent, read) {
   let dir = intent.dir;
   if (dir == null) dir = x > 0.24 ? 1 : x < -0.04 ? -1 : 0;
   switch (intent.type) {
+    case 'stroke': {
+      // Auto ground shot from length and line (direction comes from the line).
+      if (L === 'yorker') return x > 0.25 ? 'offDrive' : x < -0.02 ? 'flick' : 'straightDrive';
+      if (foot === 'back') {
+        if (x > 0.3) return L === 'short' || L === 'bouncer' ? 'squareCut' : 'lateCut';
+        if (read.y > 1.45) return 'backDefence';   // too high to control: play it down
+        return x < 0.1 ? 'pull' : 'backDefence';
+      }
+      if (x > 0.42) return 'squareDrive';
+      if (x > 0.2) return 'coverDrive';
+      if (x > 0.08) return 'offDrive';
+      if (x < -0.04) return 'flick';
+      return L === 'good' ? 'straightDrive' : 'onDrive';
+    }
+    case 'slog': {
+      // Auto big shot: in the air, through the line.
+      if (read.spin && (L === 'full' || L === 'good') && x < 0.15) return 'sweep';
+      if (foot === 'back') return L === 'bouncer' || read.y > 1.25 ? 'hook' : x > 0.3 ? 'squareCut' : 'pull';
+      if (x > 0.22) return 'loftedCoverDrive';
+      if (x < 0.0) return 'loftedOnDrive';
+      return 'loftedDrive';
+    }
     case 'leave': return 'leave';
     case 'defend': return foot === 'back' ? 'backDefence' : 'defence';
     case 'sweep': return dir > 0 ? 'reverseSweep' : 'sweep';
