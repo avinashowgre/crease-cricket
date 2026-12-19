@@ -228,7 +228,14 @@ export class GameSim {
     this.frontZ = this.plan.noBall ? BOWL_POP_Z + 0.12 : BOWL_POP_Z - 0.12 - this.rng() * 0.12;
     this.runTime = this.bowlerKind === 'spin' ? 1.45 : 2.3;
     this.bowler.walker = new Walker(-0.3 * this.m, this.frontZ - 1.2 - (this.bowlerKind === 'spin' ? 4.2 : 6.6) * (this.runTime - 0.55), 0, this.bowler.rig.scale);
-    this.emit('runup', { kind: this.bowlerKind });
+    // Where will it pitch? The release point is fixed by the delivery stride, so it can be computed now.
+    this.predictedBounce = null;
+    try {
+      const rel = this._releasePoint(new Walker(-0.3 * this.m, -30, 0, this.bowler.rig.scale));
+      const fb = predictBounce(createDeliveryBall(this.plan, rel));
+      if (fb) this.predictedBounce = { x: fb.x, z: fb.z };
+    } catch (_) { /* preview is optional */ }
+    this.emit('runup', { kind: this.bowlerKind, predictedBounce: this.predictedBounce });
   }
 
   _stepRunup() {
@@ -240,18 +247,23 @@ export class GameSim {
 
   _release() {
     // Pose the bowler exactly at release and take the ball from the bowling hand.
-    const bw = this.bowler;
-    const pose = bowlingPose(0, { kind: this.bowlerKind, runTime: this.runTime, walker: bw.walker, now: this.t, frontZ: this.frontZ, scale: bw.rig.scale });
-    applyPose(bw.rig, pose.pose);
-    const hand = boneWorldPos(bw.rig.bones.hand_R);
-    const fwd = new Vector3(0, 0.6, 0.8).normalize().multiplyScalar(0.09);
-    const rel = { x: hand.x + fwd.x, y: hand.y + fwd.y, z: hand.z + fwd.z };
+    const rel = this._releasePoint(this.bowler.walker);
     this.ball = createDeliveryBall(this.plan, rel);
     this.ballState = { hit: false, passed: false, dead: false, padHit: false, bowled: false, contact: null, wide: false, noBall: this.plan.noBall, boundary: 0, released: this.t, keeperTook: false, fielding: null, throwTo: null, caught: false, lastBatHit: -1, inAirAfterHit: false };
     this.phase = 'live'; this.phaseT = 0;
     this.replay = [];
     this.emit('release', { plan: this.plan, release: rel });
     if (this.plan.noBall) this.emit('noBall', { reason: 'front foot' });
+  }
+
+  /** Ball position in the bowling hand at release (depends only on the delivery stride, not the run-up). */
+  _releasePoint(walker) {
+    const bw = this.bowler;
+    const pose = bowlingPose(0, { kind: this.bowlerKind, runTime: this.runTime, walker, now: this.t, frontZ: this.frontZ, scale: bw.rig.scale });
+    applyPose(bw.rig, pose.pose);
+    const hand = boneWorldPos(bw.rig.bones.hand_R);
+    const fwd = new Vector3(0, 0.6, 0.8).normalize().multiplyScalar(0.09);
+    return { x: hand.x + fwd.x, y: hand.y + fwd.y, z: hand.z + fwd.z };
   }
 
   // ------------------------------------------------------------- live ball
@@ -274,7 +286,7 @@ export class GameSim {
       const prev = { x: this.ball.x, y: this.ball.y, z: this.ball.z };
       const ev = stepBall(this.ball, sub);
       if (ev === 'bounce') {
-        if (!bs.hit && this.ball.bounces === 1) this.emit('bounce', { x: this.ball.x, z: this.ball.z, onPitch: true });
+        if (!bs.hit && this.ball.bounces === 1) this.emit('bounce', { x: this.ball.firstBounce.x, z: this.ball.firstBounce.z, onPitch: true }); // exact touchdown
         if (bs.hit && !bs.groundedAfterHit) { bs.groundedAfterHit = true; this.ball.groundedAfterHit = true; this.emit('groundBounce', {}); }
       }
       if (!bs.hit && !bs.passed) this._collideBatter(prev, tt);

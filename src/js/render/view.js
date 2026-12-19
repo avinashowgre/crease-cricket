@@ -102,13 +102,26 @@ export class GameView {
       this.ballMesh.rotation.x += (Math.hypot(ball.vx, ball.vz) * dt) / 0.036 * 0.2;
       this.ballShadow.position.set(ball.x, 0.012, ball.z);
       this.ballShadow.material.opacity = Math.max(0.08, 0.38 - ball.y * 0.05);
-      if (ball.firstBounce && s.ballState && !s.ballState.markSet) { s.ballState.markSet = true; this.pitchMark.position.set(ball.firstBounce.x, 0.012, ball.firstBounce.z); this.pitchMark.visible = true; }
+      if (ball.firstBounce && s.ballState && !s.ballState.markSet) { s.ballState.markSet = true; this.pitchMark.position.set(ball.firstBounce.x, 0.012, ball.firstBounce.z); this.pitchMark.visible = true; this.pitchMark.scale.setScalar(1); this.pitchMark.children[0].material.opacity = 0.55; this.pitchMark.children[1].material.opacity = 0.9; }
       // Keep the ball at least ~7 px on screen so it can be followed on phones / telephoto views.
       const d = this.camera.position.distanceTo(this.ballMesh.position);
       const px = (0.072 / (2 * d * Math.tan(this.camera.fov * Math.PI / 360))) * this.renderer.domElement.clientHeight;
       this.ballMesh.scale.setScalar(Math.max(1, Math.min(3, 7 / Math.max(px, 0.1))));
     }
-    if (s.phase === 'runup') this.pitchMark.visible = false;
+    if (s.phase === 'runup' || (s.phase === 'live' && s.ball && s.ball.bounces === 0)) {
+      // Preview: pulsing ring where the ball is going to pitch (optional aid).
+      const pb = s.predictedBounce;
+      if (pb && this.opts.previewPitch !== false) {
+        this.pitchMark.visible = true;
+        this.pitchMark.position.set(pb.x, 0.012, pb.z);
+        // Bigger than the bounce mark and stretched down the pitch (local y = world z),
+        // because the low camera foreshortens the pitch and a plain circle reads as a sliver.
+        const k = 1 + 0.15 * Math.sin(performance.now() / 160);
+        this.pitchMark.scale.set(1.9 * k, 3.4 * k, 1);
+        this.pitchMark.children[0].material.opacity = 0.35;   // "will pitch here"
+        this.pitchMark.children[1].material.opacity = 1;
+      } else this.pitchMark.visible = false;
+    }
     // Bowled: stumps lean and bails fly
     this._animateWicket(dt);
     this.stadium.update(s.t);

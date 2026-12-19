@@ -85,3 +85,8 @@ Screenshots from these runs are written to `tests/screenshots/`. Per-shot front,
 ## Not covered by automation
 
 Real-GPU frame rate; audio by ear (sounds are synthesised and their triggers are exercised); physical touch devices (emulated touch was used); gamepads.
+
+## Update: pitch preview (Dec 2026)
+- New: a pulsing ring shows the predicted pitch point during the run-up. Over 20 deliveries (mixed pace and spin, hard difficulty) its worst error against the actual bounce was 0.00 mm. Tested by `PREVIEW` (unit) and `E2E-12` (browser: ring visible before release, at the predicted spot, hidden when the setting is off).
+- Defect #23 (found while testing): in Practice, a dismissal could still end the session after 10 wickets. Practice nets now carry on indefinitely and keep counting dismissals (`RUL-13`).
+- Defect #24: the `bounce` event reported the ball position one substep after touchdown (up to 3 cm off). It now reports the exact interpolated touchdown point.

@@ -118,7 +118,9 @@ export function applyBall(m, ev) {
     i.fallOfWickets.push({ runs: i.runs, balls: i.balls, batter: outIdx });
     symbol = symbol === '•' ? 'W' : `${symbol}W`;
     // New batter comes in at the end of the dismissed batter.
-    if (i.wickets < m.maxWickets && i.nextBatter < 11) {
+    if (m.maxWickets === Infinity) {
+      // Practice nets: dismissals are counted but the same batters carry on.
+    } else if (i.wickets < m.maxWickets && i.nextBatter < 11) {
       const nb = i.nextBatter++;
       if (w.batter === 'nonStriker') i.nonStriker = nb; else i.striker = nb;
       // If they crossed before a run out, ev.crossed swaps who faces next.
@@ -140,7 +142,7 @@ export function applyBall(m, ev) {
     i.overHistory.push([]);
   }
   // Innings / match end
-  const allOut = i.wickets >= Math.min(m.maxWickets, 10);
+  const allOut = m.maxWickets !== Infinity && i.wickets >= Math.min(m.maxWickets, 10);
   const oversDone = i.balls >= m.overs * 6;
   const chased = i.target != null && i.runs >= i.target;
   if (allOut || oversDone || chased) {

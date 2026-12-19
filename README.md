@@ -16,6 +16,9 @@ You bat against an adaptive AI bowler and an AI fielding side. Every outcome com
 |---|---|
 | ![](docs/screenshots/behind-batter.png) | ![](docs/screenshots/coverDrive_0.00.png) |
 
+### Pitch preview
+While the bowler runs in, a pulsing yellow ring marks where the ball will pitch. The sim predicts it by simulating the planned delivery from the release point, including drag, swing and wind, so the ring matches the real bounce exactly. The ring stays solid where the ball actually landed. You can turn it off in Settings → "Show where the ball will pitch".
+
 ## Quick start
 
 ```bash

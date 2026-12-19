@@ -243,6 +243,19 @@ test('E2E-9 touch: tapping HIT plays a shot; RUN calls a run after contact; repl
   await ctx.close();
 });
 
+test('E2E-12 pitch preview ring is shown during the run-up, and can be turned off', async () => {
+  const { ctx, page, errors } = await open();
+  await startMode(page, 'practice', { '#sDiff': 'easy' });
+  const st = await page.evaluate(() => { const a = window.__crease; a.advance(6, (s) => !(s.phase === 'runup' && s.phaseT > 0.4)); return { phase: a.sim.phase, vis: a.view.pitchMark.visible, mark: a.view.pitchMark.position.toArray(), pb: a.sim.predictedBounce }; });
+  assert.equal(st.phase, 'runup'); assert.ok(st.vis, 'ring visible before release');
+  assert.ok(Math.abs(st.mark[0] - st.pb.x) < 1e-6 && Math.abs(st.mark[2] - st.pb.z) < 1e-6, 'ring at the predicted pitch point');
+  await page.screenshot({ path: `${SHOTS}/pitch-preview.png` });
+  const off = await page.evaluate(() => { const a = window.__crease; a.view.opts.previewPitch = false; a.advance(0.1); return a.view.pitchMark.visible; });
+  assert.equal(off, false, 'hidden when the setting is off');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('E2E-10 corrupted saved data is handled gracefully', async () => {
   const { ctx, page, errors } = await open(undefined, { storage: { 'crease3d.settings': '{"quality":"ultra","scale":"x","keys":{"attack":5}}', 'crease3d.save': '{"cfg":{},"match":"{broken"}' } });
   await page.click('#bContinue');

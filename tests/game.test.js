@@ -83,6 +83,11 @@ test.describe('Rules', () => {
     const a = R.chooseBowler(m); legal(m, 6); const b = R.chooseBowler(m);
     assert.notEqual(a, b); assert.equal(i.lastOverBowler, a);
   });
+  test('RUL-13 practice nets never end: unlimited dismissals, batters carry on', () => {
+    const m = R.createMatch({ format: 'practice' }); R.startInnings(m);
+    for (let k = 0; k < 25; k++) R.applyBall(m, { wicket: { kind: 'bowled', batter: 'striker' } });
+    assert.equal(R.inn(m).wickets, 25); assert.equal(m.complete, false); assert.equal(R.inn(m).complete, false);
+  });
   test('RUL-12 statistical AI innings is deterministic and completes', () => {
     const run = () => { const m = fresh({ overs: 5, wickets: 10 }); R.simulateInnings(m, createRng(4)); return R.inn(m); };
     const a = run(), b = run();
@@ -228,4 +233,19 @@ test.describe('Shot direction (simple controls)', () => {
       assert.ok(leg < -10, `LEG → ${leg?.toFixed(0)}°`); assert.ok(off > 10, `OFF → ${off?.toFixed(0)}°`); assert.ok(Math.abs(straight) < 10, `STRAIGHT → ${straight?.toFixed(0)}°`);
     });
   }
+});
+
+test('PREVIEW: the pitch point shown during the run-up is where the ball actually lands (20 deliveries)', () => {
+  const sim = new GameSim({ format: 'practice', difficulty: 'hard', seed: 31, bowlerKind: 'mixed' });
+  let n = 0, worst = 0, predicted = null, steps = 0;
+  while (n < 20 && steps++ < 120 * 600) {
+    sim.step(STEP_DT);
+    for (const e of sim.drainEvents()) {
+      if (e.type === 'runup') { predicted = e.predictedBounce; assert.ok(predicted, 'preview available before release'); }
+      if (e.type === 'bounce') { worst = Math.max(worst, Math.hypot(e.x - predicted.x, e.z - predicted.z)); n++; }
+    }
+  }
+  assert.equal(n, 20, 'practice keeps bowling');
+  assert.equal(sim.phase !== 'over', true, 'practice never ends');
+  assert.ok(worst < 0.03, `preview off by ${(worst * 100).toFixed(1)} cm`);
 });

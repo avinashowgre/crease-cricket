@@ -16,7 +16,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* private mode */ } },
   del(k) { try { localStorage.removeItem(k); } catch (_) { /* */ } },
 };
-const DEFAULT_SETTINGS = { controls: 'simple', quality: 'auto', camera: 'broadcast', scale: 100, touch: 'auto', volMaster: 80, volEffects: 90, volCrowd: 70, volMusic: 40, reduced: false, replays: true, keys: DEFAULT_KEYS };
+const DEFAULT_SETTINGS = { previewPitch: true, controls: 'simple', quality: 'auto', camera: 'broadcast', scale: 100, touch: 'auto', volMaster: 80, volEffects: 90, volCrowd: 70, volMusic: 40, reduced: false, replays: true, keys: DEFAULT_KEYS };
 const settings = sanitizeSettings(store.get('crease3d.settings', {}));
 function sanitizeSettings(s) {
   const o = { ...DEFAULT_SETTINGS, ...(s && typeof s === 'object' ? s : {}) };
@@ -129,7 +129,7 @@ async function startMatch(cfg, savedMatch = null) {
     if (savedMatch) { sim.match = savedMatch.match; sim.strikerIdx = savedMatch.strikerIdx || 0; sim.newOver(); sim.placeForNextBall(true); }
     app.sim = sim;
     setLoad('Preparing animations…', 0.6); await nextFrame();
-    app.view = new GameView($('#gl'), sim, { quality: qualityKey(), time: cfg.time, camera: settings.camera, reducedMotion: settings.reduced, preserve: !!window.__testMode });
+    app.view = new GameView($('#gl'), sim, { quality: qualityKey(), time: cfg.time, camera: settings.camera, reducedMotion: settings.reduced, previewPitch: settings.previewPitch !== false, preserve: !!window.__testMode });
     app.view.onReplayEnd = () => { app.replaying = false; };
     sim.setShotDir(app.shotDir);
     setLoad('Ready', 1); await nextFrame();
@@ -400,6 +400,7 @@ function openSettings(back) {
   $('#oControls').value = settings.controls;
   $('#oQuality').value = settings.quality; $('#oCamera').value = settings.camera; $('#oScale').value = settings.scale; $('#oTouch').value = settings.touch;
   $('#oVolMaster').value = settings.volMaster; $('#oVolEffects').value = settings.volEffects; $('#oVolCrowd').value = settings.volCrowd; $('#oVolMusic').value = settings.volMusic;
+  $('#oPreview').checked = settings.previewPitch !== false;
   $('#oReduced').checked = settings.reduced; $('#oReplays').checked = settings.replays;
   renderKeys();
   show('settings');
@@ -413,6 +414,7 @@ bindSetting('#oControls', 'controls', String, applyUiScale);
 for (const k of ['Master', 'Effects', 'Crowd', 'Music']) bindSetting('#oVol' + k, 'vol' + k, Number);
 bindSetting('#oReduced', 'reduced', Boolean, () => { if (app.view) app.view.opts.reducedMotion = settings.reduced; });
 bindSetting('#oReplays', 'replays', Boolean);
+bindSetting('#oPreview', 'previewPitch', Boolean, () => { if (app.view) app.view.opts.previewPitch = settings.previewPitch; });
 $('#bSettingsBack').addEventListener('click', () => show(app.settingsBack || 'menu'));
 const ACTION_LABEL = { dirAuto: 'Direction: auto', dirLeg: 'Direction: leg side', dirStraight: 'Direction: straight', dirOff: 'Direction: off side', stroke: 'Stroke (auto ground shot)', slog: 'Slog (auto big shot)', attack: 'Attack (advanced)', loft: 'Lofted shot (advanced)', defend: 'Defend', sweep: 'Sweep', leave: 'Leave', aimLeg: 'Move / aim ← (screen left)', aimOff: 'Move / aim → (screen right)', frontFoot: 'Front foot', backFoot: 'Back foot', power: 'Power (hold)', run: 'Run', back: 'Back / cancel run', pause: 'Pause', camera: 'Camera', replay: 'Replay' };
 function renderKeys() {
@@ -433,7 +435,7 @@ $('#bKeysReset').addEventListener('click', () => { settings.keys = JSON.parse(JS
 // --------------------------------------------------------------- tutorial
 const TUT = [
   ['The goal', '<p>You are the batter. Score runs without getting out. Read each delivery — its <b>length</b> (where it bounces), <b>line</b>, pace and movement — then pick a shot and time it.</p><p>The bat swings when you press. Contact happens about a quarter of a second later, so press as the ball approaches. Outcomes come from the real bat–ball collision: where it hits the bat, bat speed, face angle and timing.</p>'],
-  ['Stroke & Slog', '<p>Just time it — the batter picks the right shot for where the ball pitches and its line.</p><ul><li><kbd>J</kbd>/<kbd>Space</kbd>, left click or <b>STROKE</b> — ground shot: drives to full balls, cut or pull to short ones</li><li><kbd>K</kbd>, right click or <b>SLOG</b> — big shot in the air: lofted drives, pull/hook, slog-sweep to spin. More runs, but you can be caught</li><li>Choose where to hit with <b>AUTO · LEG · STRAIGHT · OFF</b> (or keys <kbd>1</kbd>–<kbd>4</kbd>). AUTO plays with the line of the ball. The radar shows your choice.</li><li>Hold <kbd>←</kbd> <kbd>→</kbd> or ◀ ▶ to shuffle across the crease before the ball arrives.</li></ul><p>Want to choose every shot yourself? Settings → Batting controls → Advanced.</p>'],
+  ['Stroke & Slog', '<p>Just time it — the batter picks the right shot for where the ball pitches and its line.</p><ul><li><kbd>J</kbd>/<kbd>Space</kbd>, left click or <b>STROKE</b> — ground shot: drives to full balls, cut or pull to short ones</li><li><kbd>K</kbd>, right click or <b>SLOG</b> — big shot in the air: lofted drives, pull/hook, slog-sweep to spin. More runs, but you can be caught</li><li>Choose where to hit with <b>AUTO · LEG · STRAIGHT · OFF</b> (or keys <kbd>1</kbd>–<kbd>4</kbd>). AUTO plays with the line of the ball. The radar shows your choice.</li><li>Hold <kbd>←</kbd> <kbd>→</kbd> or ◀ ▶ to shuffle across the crease before the ball arrives.</li><li>The pulsing yellow ring shows where the ball will pitch (turn it off in Settings for a challenge). Seam and spin still move it after the bounce.</li></ul><p>Want to choose every shot yourself? Settings → Batting controls → Advanced.</p>'],
   ['Advanced shots', '<ul><li><kbd>U</kbd> or <b>HIT</b> — attacking ground shot in the direction you hold</li><li><kbd>I</kbd> or <b>LOFT</b> — lofted shot</li><li><kbd>L</kbd> or <b>BLOCK</b> — defence (soft hands, safe)</li><li><kbd>H</kbd> or <b>SWEEP</b> — sweep (reverse sweep when aiming off side)</li><li><kbd>N</kbd> or <b>LEAVE</b> — let it go (watch your stumps!)</li><li>Mouse: left click = stroke, right click = slog, middle = block</li></ul>'],
   ['Direction & footwork (advanced)', '<ul><li>Hold <kbd>←</kbd>/<kbd>→</kbd> (or ◀ ▶, or move the mouse) to aim towards that side of the screen. No direction = play with the line.</li><li>Hold <kbd>↑</kbd> for front foot, <kbd>↓</kbd> for back foot. Otherwise footwork follows the length.</li><li>Hold <kbd>Shift</kbd> or <b>PWR</b> for a power swing: more bat speed, less margin.</li></ul><p>Full balls suit drives; short balls suit the pull, hook and cut. The wrong shot for the length usually misses or edges.</p>'],
   ['Running & cameras', '<ul><li><kbd>R</kbd> or <b>RUN</b> to run (press again during a run to call another)</li><li><kbd>Q</kbd> or <b>BACK</b> to turn back if the throw is coming — fielders try to run you out.</li><li><kbd>C</kbd> changes camera, <kbd>V</kbd> replays the last ball in slow motion, <kbd>Esc</kbd>/<kbd>P</kbd> pauses.</li><li>Prefer not to run manually? Turn on <b>Auto running</b> when setting up a match.</li></ul>'],
